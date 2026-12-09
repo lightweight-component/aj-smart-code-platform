@@ -74,7 +74,7 @@
 
       <span v-if="item.uiType == 21">{{ formattedDate }}</span>
 
-      <TreeSelect v-if="item.uiType == 22" v-model="data[item.name]" :data="DataDictData" />
+      <TreeSelect v-if="item.uiType == 22" v-model="data[item.name]" :data="dataDictData" />
 
       <div v-if="item.uiType == 17">
         <img :src="data[item.name]" alt="图片" style="max-width: 90%;">
@@ -96,188 +96,163 @@
   </FormItem>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
-import { requestResponse } from '../../../api/http';
-import { runtimeConfig } from '../../../config/runtime';
-import { formatDate } from '../../common/utils';
-import type { CandidateOption } from '../../../types/candidate-data';
-import FileUpload from '../widgets/file-upload.vue';
+<script setup lang="ts">
+import { computed, onMounted, ref, watch, type ComputedRef, type Ref } from "vue";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../../api/http";
+import { runtimeConfig } from "../../../config/runtime";
+import type { CandidateOption } from "../../../types/candidate-data";
+import { formatDate } from "../../common/utils";
+import FileUpload from "../widgets/file-upload.vue";
 
 type CandidateRow = Record<string, unknown>;
 
-export interface FieldValidationRule {
+interface FieldValidationRule {
   required?: true;
   message: string;
   validator: (rule: unknown, value: unknown) => boolean;
 }
 
-export default defineComponent({
-  components: { FileUpload },
-  props: {
-    item: { type: Object, required: true },
-    data: { type: Object, required: true },
-    status: Number
-  },
-  data() {
-    return {
-      DataDictData: [],
-      remoteCandidateOptions: [] as CandidateOption[]
-    }
-  },
-  computed: {
-    validationRules(): FieldValidationRule[] {
-      if (this.status === 0)
+interface CandidateApiConfig {
+  api: string;
+  keyField: string;
+  valueField: string;
+}
+
+const props = defineProps({
+  item: { type: Object, required: true }, // 当前字段的渲染和校验配置
+  data: { type: Object, required: true }, // 与外层 Form 共用的表单数据
+  status: Number, // 0=查看，1=新增，2=修改
+});
+
+const dataDictData: Ref<Array<Record<string, unknown> & { name: string }>> = ref([]); // 树形数据字典
+const remoteCandidateOptions: Ref<CandidateOption[]> = ref([]); // 接口返回的候选项
+
+const validationRules: ComputedRef<FieldValidationRule[]> = computed(() => {
+  if (props.status === 0)
+    return [];
+
+  const rules: FieldValidationRule[] = [];
+  const label: string = props.item.label || props.item.name;
+
+  if (props.item.isNull === true) {
+    rules.push({
+      required: true,
+      message: `${label}为必填项`,
+      validator(_rule: unknown, value: unknown): boolean {
+        if (typeof value === "string")
+          return value.trim().length > 0;
+
+        if (Array.isArray(value))
+          return value.length > 0;
+
+        return value != null;
+      },
+    });
+  }
+
+  const maxLength: number = Number(props.item.dataWidth ?? props.item.length);
+  if (Number.isSafeInteger(maxLength) && maxLength > 0) {
+    rules.push({
+      message: `${label}不能超过 ${maxLength} 个字符`,
+      validator(_rule: unknown, value: unknown): boolean {
+        return typeof value !== "string" || Array.from(value).length <= maxLength;
+      },
+    });
+  }
+
+  return rules;
+});
+
+const candidateOptions: ComputedRef<CandidateOption[]> = computed(() => {
+  const ext = props.item.ext_attribs;
+  return Number(ext?.type) === 1 ? remoteCandidateOptions.value : (ext?.candidateData ?? []);
+});
+
+const candidateApiConfig: ComputedRef<CandidateApiConfig | null> = computed(() => {
+  if (props.status === 0 || ![2, 3, 4].includes(Number(props.item.uiType)))
+    return null;
+
+  const ext = props.item.ext_attribs;
+  if (Number(ext?.type) !== 1)
+    return null;
+
+  const { api, keyField, valueField } = ext;
+  return api && keyField && valueField ? { api, keyField, valueField } : null;
+});
+
+const formattedDate: ComputedRef<string> = computed(() => {
+  const value = props.data[props.item.name];
+  if (value == null || value === "")
+    return "";
+
+  const date: Date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : formatDate.call(date, "yyyy-MM-dd hh:mm:ss");
+});
+
+watch(candidateApiConfig, async (config, _previous, onCleanup) => {
+  remoteCandidateOptions.value = [];
+  if (!config)
+    return;
+
+  const controller: AbortController = new AbortController();
+  const { signal } = controller;
+  onCleanup(() => controller.abort());
+
+  const { api, keyField, valueField } = config;
+  try {
+    const response = await requestResponse<CandidateRow[] | { list: CandidateRow[] }>(api, { signal });
+    if (signal.aborted)
+      return;
+
+    if (!response.status)
+      throw new Error(response.message || "获取候选数据失败");
+
+    const rows = Array.isArray(response.data) ? response.data : response.data?.list;
+    if (!Array.isArray(rows))
+      throw new Error("候选数据接口未返回列表");
+
+    remoteCandidateOptions.value = rows.flatMap(row => {
+      const name = row?.[keyField];
+      const value = row?.[valueField];
+
+      if (name == null || (typeof value !== "string" && typeof value !== "number"))
         return [];
 
-      const rules: FieldValidationRule[] = [];
-      const label: string = this.item.label || this.item.name;
+      return [{ name: String(name), value }];
+    });
+  } catch (error: unknown) {
+    if (!signal.aborted)
+      Message.error(error instanceof Error ? error.message : "获取候选数据失败");
+  }
+}, { immediate: true });
 
-      if (this.item.isNull === true) {
-        rules.push({
-          required: true,
-          message: `${label}为必填项`,
-          validator(_rule: unknown, value: unknown): boolean {
-            if (typeof value === 'string')
-              return value.trim().length > 0;
+onMounted(async () => {
+  if (Number(props.item.uiType) !== 22)
+    return;
 
-            if (Array.isArray(value))
-              return value.length > 0;
+  const selectedId = props.data[props.item.name];
+  const { dataDictId } = props.item.ext_attribs ?? {};
 
-            return value != null;
-          }
-        });
-      }
+  try {
+    const response = await requestResponse<Array<Record<string, unknown> & { name: string }>>(
+      `${runtimeConfig.adminApiRoot}/data_dict/${dataDictId}`,
+      { params: selectedId ? { selectedId } : undefined },
+    );
 
-      const maxLength: number = Number(this.item.dataWidth ?? this.item.length);
-      
-      if (Number.isSafeInteger(maxLength) && maxLength > 0) {
-        rules.push({
-          message: `${label}不能超过 ${maxLength} 个字符`,
-          validator(_rule: unknown, value: unknown): boolean {
-            return typeof value !== 'string' || Array.from(value).length <= maxLength;
-          }
-        });
-      }
-
-      return rules;
-    },
-    candidateOptions(): CandidateOption[] {
-      const ext = this.item.ext_attribs;
-
-      return Number(ext?.type) === 1 ? this.remoteCandidateOptions : (ext?.candidateData ?? []);
-    },
-    candidateApiConfig(): { api: string; keyField: string; valueField: string } | null {
-      if (this.status === 0 || ![2, 3, 4].includes(Number(this.item.uiType)))
-        return null;
-
-      const ext = this.item.ext_attribs;
-
-      if (Number(ext?.type) !== 1)
-        return null;
-
-      const { api, keyField, valueField } = ext;
-
-      return api && keyField && valueField ? { api, keyField, valueField } : null;
-    },
-    formattedDate(): string {
-      const value: any = this.data[this.item.name];
-
-      if (value == null || value === '')
-        return '';
-
-      const date: Date = value instanceof Date ? value : new Date(value);
-
-      return Number.isNaN(date.getTime()) ? String(value) : formatDate.call(date, 'yyyy-MM-dd hh:mm:ss');
+    if (response.status) {
+      dataDictData.value = response.data.map(item => ({
+        ...item,
+        title: item.name,
+        expand: true,
+      }));
     }
-  },
-  watch: {
-    candidateApiConfig: {
-      immediate: true,
-      async handler(config, _previous, onCleanup) {
-        this.remoteCandidateOptions = [];
-
-        if (!config)
-          return;
-
-        const controller = new AbortController();
-        const { signal } = controller;
-        onCleanup(() => controller.abort());
-        const { api, keyField, valueField } = config;
-
-        try {
-          const resp = await requestResponse<CandidateRow[] | { list: CandidateRow[] }>(api, { signal });
-
-          if (signal.aborted)
-            return;
-
-          if (!resp.status)
-            throw new Error(resp.message || '获取候选数据失败');
-
-          const rows = Array.isArray(resp.data) ? resp.data : resp.data?.list;
-
-          if (!Array.isArray(rows))
-            throw new Error('候选数据接口未返回列表');
-
-          this.remoteCandidateOptions = rows.flatMap(row => {
-            const name = row?.[keyField];
-            const value = row?.[valueField];
-
-            if (name == null || (typeof value !== 'string' && typeof value !== 'number'))
-              return [];
-
-            return [{ name: String(name), value }];
-          });
-        } catch (error: unknown) {
-          if (!signal.aborted)
-            this.$Message.error(error instanceof Error ? error.message : '获取候选数据失败');
-        }
-      }
-    }
-  },
-  mounted(): void {
-    if (this.item.uiType == 22) {
-      const selectedId: number | undefined = this.data[this.item.name];
-      const { dataDictId, dataDictIdField } = this.item?.ext_attribs;
-
-      let url: string;
-
-      if (selectedId)
-        url = `${runtimeConfig.adminApiRoot}/data_dict/${dataDictId}?selectedId=${selectedId}`;
-      else
-        url = `${runtimeConfig.adminApiRoot}/data_dict/${dataDictId}`;
-
-      requestResponse<any>(url).then(resp => {
-        if (resp.status) {
-          resp.data.forEach((item: any) => {
-            item.title = item.name;
-            item.expand = true;
-          });
-          this.DataDictData = resp.data;
-        }
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    }
-  },
-  methods: {
-    /**
-     * 打开数据字典选择器
-     * @param fieldName 字段名
-     */
-    showDataDict(fieldName: string): void {
-      const { dataDictId, dataDictIdField } = this.item?.ext_attribs;
-      console.log(dataDictId);
-      console.log(this.data);
-      console.log(fieldName);
-    },
-    /**
-     * 子组件触发父组件的事件，保存值。该函数可通用
-     * 
-     * @param e 
-     * @param name 
-     */
-    handleModelUpdate(e: string, name: string): void {
-      this.data[name] = e;
-    }
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
   }
 });
+
+function handleModelUpdate(value: string, name: string): void {
+  props.data[name] = value;
+}
 </script>

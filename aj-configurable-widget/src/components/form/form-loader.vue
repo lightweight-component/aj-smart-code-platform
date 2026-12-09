@@ -10,166 +10,153 @@
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent, ref } from 'vue';
-import { requestResponse, type ApiResponse } from '../../api/http';
-import { runtimeConfig } from '../../config/runtime';
-import { getRealUrl, formatDate } from '../common/utils.js';
+<script setup lang="ts">
+import { getCurrentInstance, onMounted, ref, useTemplateRef, type Ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
+import { runtimeConfig } from "../../config/runtime";
+import { getRealUrl, formatDate } from "../common/utils";
 import FromRenderer from "./renderer/form-factory-renderer.vue";
 
-export default defineComponent({
-  name: "FormLoader",
-  setup() {
-    const FromRenderer = ref();
+defineOptions({ name: "FormLoader" });
 
-    return { FromRenderer };
-  },
-  components: { FromRenderer },
-  props: {
-    id: { type: Number, required: false }, // 表单配置 id
-    isShowInfoBtn: { type: Boolean, required: false, default: false }, // 是否显示加载 info，以便于调试
-    isShowBtns: { type: Boolean, required: false, default: true }, // 是否显示按钮，还是自定义按钮？
-  },
-  data() {
-    return {
-      formId: this.id || 0, // 表单定义 id
-      entityId: 0, // 实体 id
-      cfg: { fields: [] } as any,
-      status: 1, // 0=查看/1=新增/2=修改
-      oldJson: null, // JSON Based 下的旧 JSON 完整数据。因为 data 只有部分
-    };
-  },
-  mounted(): void {
-    if (this.$route.query.id)
-      this.entityId = Number(this.$route.query.id);
-
-    if (this.formId)
-      this.load();
-  },
-  methods: {
-    goBack(): void {
-      for (let parent = this.$parent; parent; parent = parent.$parent) {
-        if (parent.$options.name === 'Modal' && 'close' in parent && typeof parent.close === 'function') {
-          parent.close();
-          return;
-        }
-      }
-
-      this.$router.back();
-    },
-    /**
-     * 加载表单配置
-     */
-    load(readOnly = false): void {
-      this.status = readOnly ? 0 : (this.entityId ? 2 : 1);
-
-      if (!this.entityId)
-        this.FromRenderer.data = {};
-
-      requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${this.formId}`).then((j: ApiResponse<any>) => {
-        if (j && j.status) {
-          this.cfg = j.data.config;
-
-          if (this.entityId) {// 加载单笔内容
-            this.loadInfo();
-          }
-        } else
-          this.$Message.error("获取表单配置失败");
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-    /**
-     * 创建
-     */
-    async create(): Promise<void> {
-      const api: string = this.cfg.infoApi;
-
-      if (!api) {
-        console.error("API doesn't exist");
-        return;
-      }
-
-      if (!await this.FromRenderer.validate())
-        return;
-
-      const data: any = this._getSaveData();
-      delete data.id;
-      requestResponse<any>(getRealUrl(api), { method: 'POST', body: data }).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          this.status = 2;
-          this.$Message.success('创建成功');
-        } else
-          this.$Message.error(j.message || '失败，原因未知！');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-    /**
-      * 更新
-      */
-    async update(): Promise<void> {
-      const api: string = this.cfg.infoApi;
-
-      if (!api) {
-        console.error("API doesn't exist");
-        return;
-      }
-
-      if (!await this.FromRenderer.validate())
-        return;
-
-      const data: any = this._getSaveData();
-
-      requestResponse<any>(getRealUrl(api), { method: 'PUT', body: data }).then((j: ApiResponse<any>) => {
-        if (j.status)
-          this.$Message.success('保存成功');
-        else
-          this.$Message.error(j.message || '失败，原因未知！');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-    _getSaveData(): any {
-      let data: any = {};
-      Object.assign(data, this.FromRenderer.data);
-
-      for (let key in data) {
-        const field = data[key];
-
-        if (field instanceof Date)
-          data[key] = formatDate.call(field);
-      }
-
-      // clean fields no need
-      // delete data.id;
-      delete data.creator;
-      delete data.creatorId;
-      delete data.createDate;
-      delete data.updater;
-      delete data.createDate;
-      delete data.updaterId;
-      delete data.updateDate;
-      data = camelToSnake(data);
-
-      return data;
-    },
-    /**
-     * 加载详情
-     */
-    loadInfo(): void {
-      const api: string = this.cfg.infoApi;
-
-      if (!api) {
-        console.error("API doesn't exist");
-        return;
-      }
-
-      requestResponse<any>(getRealUrl(api) + "/" + this.entityId).then((j: ApiResponse<any>) => {
-        if (j && j.status) {
-          this.FromRenderer.data = j.data;
-
-          if (this.status !== 0)
-            this.status = 2;
-        }
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    }
-  },
+const props = defineProps({
+  id: Number, // 表单配置 ID
+  isShowInfoBtn: { type: Boolean, default: false }, // 是否显示按记录 ID 加载的调试控件
+  isShowBtns: { type: Boolean, default: true }, // 是否显示表单操作按钮
 });
+
+const instance = getCurrentInstance()?.proxy; // 返回时优先关闭所在的弹窗
+const route: ReturnType<typeof useRoute> = useRoute();
+const router: ReturnType<typeof useRouter> = useRouter();
+const renderer = useTemplateRef<{ data: Record<string, unknown>; validate(): Promise<boolean> }>("FromRenderer");
+const formId: Ref<number> = ref(props.id || 0); // 当前表单配置 ID
+const entityId: Ref<number | string> = ref(0); // 当前记录 ID，调试输入框可传入文本
+const cfg: Ref<Partial<FormFactory_Config> & { infoApi?: string }> = ref({ fields: [] }); // 当前表单定义
+const status: Ref<0 | 1 | 2> = ref(1); // 0=查看，1=新增，2=修改
+
+onMounted(() => {
+  if (route.query.id)
+    entityId.value = Number(route.query.id);
+
+  if (formId.value)
+    void load();
+});
+
+function goBack(): void {
+  for (let parent = instance?.$parent; parent; parent = parent.$parent) {
+    if (parent.$options.name === "Modal" && "close" in parent && typeof parent.close === "function") {
+      parent.close();
+      return;
+    }
+  }
+
+  router.back();
+}
+
+async function load(readOnly = false): Promise<void> {
+  status.value = readOnly ? 0 : (entityId.value ? 2 : 1);
+
+  if (!entityId.value && renderer.value)
+    renderer.value.data = {};
+
+  try {
+    const response = await requestResponse<{ config: typeof cfg.value }>(
+      `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${formId.value}`,
+    );
+
+    if (!response.status) {
+      Message.error("获取表单配置失败");
+      return;
+    }
+
+    cfg.value = response.data.config;
+    if (entityId.value)
+      await loadInfo();
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+function create(): Promise<void> {
+  return save("POST");
+}
+
+function update(): Promise<void> {
+  return save("PUT");
+}
+
+async function save(method: "POST" | "PUT"): Promise<void> {
+  const api: string | undefined = cfg.value.infoApi;
+  if (!api) {
+    console.error("API doesn't exist");
+    return;
+  }
+
+  const form = renderer.value;
+  if (!form || !await form.validate())
+    return;
+
+  const body: Record<string, unknown> = getSaveData();
+  if (method === "POST")
+    delete body.id;
+
+  try {
+    const response = await requestResponse(getRealUrl(api), { method, body });
+    if (!response.status) {
+      Message.error(response.message || "失败，原因未知！");
+      return;
+    }
+
+    if (method === "POST") {
+      status.value = 2;
+      Message.success("创建成功");
+    } else
+      Message.success("保存成功");
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+function getSaveData(): Record<string, unknown> {
+  const data: Record<string, unknown> = { ...renderer.value?.data };
+  for (const [key, value] of Object.entries(data)) {
+    if (value instanceof Date)
+      data[key] = formatDate.call(value);
+  }
+
+  delete data.creator;
+  delete data.creatorId;
+  delete data.createDate;
+  delete data.updater;
+  delete data.updaterId;
+  delete data.updateDate;
+
+  return camelToSnake(data);
+}
+
+async function loadInfo(): Promise<void> {
+  const api: string | undefined = cfg.value.infoApi;
+  if (!api) {
+    console.error("API doesn't exist");
+    return;
+  }
+
+  try {
+    const response = await requestResponse<Record<string, unknown>>(`${getRealUrl(api)}/${entityId.value}`);
+    if (response.status && renderer.value) {
+      renderer.value.data = response.data;
+
+      if (status.value !== 0)
+        status.value = 2;
+    }
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+defineExpose({ formId, entityId, cfg, status, load, loadInfo, create, update, goBack, _getSaveData: getSaveData });
 
 /**
  * 将对象的键从驼峰风格转换为下划线风格

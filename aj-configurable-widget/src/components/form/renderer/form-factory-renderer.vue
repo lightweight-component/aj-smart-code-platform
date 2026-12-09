@@ -1,82 +1,66 @@
 <script lang="ts">
-import { h } from 'vue';
-import { Row, Col, Form } from 'view-ui-plus';
-import ItemRender from './item-render.vue';
+import { defineComponent, h, ref, shallowRef, type PropType, type Ref, type ShallowRef, type VNode } from "vue";
+import { Row, Col, Form } from "view-ui-plus";
+import ItemRender from "./item-render.vue";
 
 /*
   当需要动态维护 FormItem 时，也可以直接给 FormItem 设置属性 rules 来单独为该域做验证。
   动态设置 FormItem 的 prop 属性时，会依据上层的 Form 组件的 model 来获取，查看示例代码。
   FormItem 还可以独立设置 required、error 等属性，详见 API。
 */
-export default {
-    components: { ItemRender },
+export default defineComponent({
     props: {
-        cfg: { type: Object, required: true },
-        status: { type: Number, default: 1 } // 0=查看/1=新增/2=修改
+        cfg: { type: Object as PropType<Partial<FormFactory_Config>>, required: true }, // 字段及表单布局配置
+        status: { type: Number, default: 1 }, // 0=查看，1=新增，2=修改
     },
-    data() {
-        return {
-            index: 1,
-            formDynamic: {
-                fields: this.cfg.fields
-            },
-            data: {} // 数据
-        };
-    },
-    render(): any {
-        if (!this.cfg.fields || !this.cfg.fields.length)
-            return;
+    setup(props, { expose }) {
+        const data: Ref<Record<string, unknown>> = ref({}); // 表单控件和 Form 校验共用的数据
+        const form: ShallowRef<{ validate(): Promise<boolean> } | null> = shallowRef(null); // View UI Plus Form 实例
 
-        let children: any[] = [];
-        let stack2: any[] = [], stack3: any[] = [];
+        function validate(): Promise<boolean> {
+            return form.value?.validate() ?? Promise.resolve(true);
+        }
 
-        for (let i = 0, j = this.cfg.fields.length; i < j; i++) {
-            let item = this.cfg.fields[i];
+        expose({ data, validate });
 
-            if (item.isShow) {
-                let uiLayout: number = item.uiLayout;
-                let itemTag = [h(ItemRender, { item: item, data: this.data, status: this.status })];
+        return (): VNode | undefined => {
+            const fields: FormFactory_ItemConfig[] | undefined = props.cfg.fields;
+            if (!fields?.length)
+                return;
 
-                if (uiLayout == 1)
+            const children: VNode[][] = [];
+            let stack2: VNode[] = [];
+            let stack3: VNode[] = [];
+
+            for (const item of fields) {
+                if (!item.isShow)
+                    continue;
+
+                const uiLayout: number = Number(item.uiLayout);
+                const itemTag: VNode[] = [h(ItemRender, { item, data: data.value, status: props.status })];
+
+                if (uiLayout === 1)
                     children.push([h(Col, { span: 24 }, { default: () => itemTag })]);
-                else if (uiLayout == 2) {
-                    stack2.push([h(Col, { span: 12 }, { default: () => itemTag })]);
-
-                    if (stack2.length == 2) {
+                else if (uiLayout === 2) {
+                    stack2.push(h(Col, { span: 12 }, { default: () => itemTag }));
+                    if (stack2.length === 2) {
                         children.push(stack2);
                         stack2 = [];
                     }
-                } else if (uiLayout == 3) {
-                    stack3.push([h(Col, { span: 8 }, { default: () => itemTag })]);
-
-                    if (stack3.length == 3) {
+                } else if (uiLayout === 3) {
+                    stack3.push(h(Col, { span: 8 }, { default: () => itemTag }));
+                    if (stack3.length === 3) {
                         children.push(stack3);
                         stack3 = [];
                     }
                 }
             }
-        }
 
-        const rows = children.map(columns => h(Row, null, { default: () => columns }));
-
-        return h(Form, { ref: 'formDynamic', model: this.data, 'label-width': this.cfg.labelWidth || 110 }, { default: () => rows });
+            const rows: VNode[] = children.map(columns => h(Row, null, { default: () => columns }));
+            return h(Form, { ref: form, model: data.value, "label-width": props.cfg.labelWidth || 110 }, { default: () => rows });
+        };
     },
-
-    methods: {
-        validate(): Promise<boolean> {
-            const form = this.$refs.formDynamic as { validate(): Promise<boolean> } | undefined;
-            return form?.validate() ?? Promise.resolve(true);
-        },
-        handleAdd(): void {
-            this.index++;
-            this.formDynamic.fields.push({
-                value: '',
-                index: this.index,
-                status: 1
-            });
-        }
-    }
-};
+});
 </script>
 
 <style lang="less">
