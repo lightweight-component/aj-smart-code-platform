@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div ref="root">
     <RadioGroup v-model="type">
       <div>
         <Radio :label="1">
@@ -59,52 +59,36 @@
   </div>
 </template>
 
-<script lang="ts">
-/**
- * 候选数据
- */
-import { defineComponent, type PropType } from 'vue';
-import type { CandidateSettings } from '../../../types/candidate-data';
+<script setup lang="ts">
+import { computed, nextTick, useTemplateRef, type PropType, type WritableComputedRef } from "vue";
+import type { CandidateSettings } from "../../../types/candidate-data";
 
-export default defineComponent({
-  props: {
-    extAttribs: { type: Object as PropType<CandidateSettings>, required: true }
-  },
-  computed: {
-    type: {
-      get(): number {
-        return Number(this.extAttribs.type) === 1 ? 1 : 2;
-      },
-      set(value: number) {
-        this.extAttribs.type = value;
-      }
-    }
-  },
-  methods: {
-    add(): void {
-      if (!Array.isArray(this.extAttribs.candidateData))
-        this.extAttribs.candidateData = [];
-
-      this.extAttribs.candidateData.push({ value: "", name: "" });
-
-      // 输入框获取焦点
-      this.$nextTick(() => {
-        const inputs = this.$el?.querySelectorAll(".id input");
-        inputs?.[inputs.length - 1]?.focus();
-      });
-    },
-
-    /**
-     * 删除
-     *
-     * @param index
-     */
-    del(index: number): void {
-      if (Array.isArray(this.extAttribs.candidateData))
-        this.extAttribs.candidateData.splice(index, 1);
-    },
-  },
+const props = defineProps({
+  extAttribs: { type: Object as PropType<CandidateSettings>, required: true }, // 候选数据的来源和选项
 });
+
+const root = useTemplateRef<HTMLDivElement>("root"); // 新增静态选项后用于查找并聚焦输入框
+const type: WritableComputedRef<number> = computed({
+  get: () => Number(props.extAttribs.type) === 1 ? 1 : 2,
+  set: (value: number) => { props.extAttribs.type = value; },
+});
+
+async function add(): Promise<void> {
+  if (!Array.isArray(props.extAttribs.candidateData))
+    props.extAttribs.candidateData = [];
+
+  props.extAttribs.candidateData.push({ value: "", name: "" });
+  await nextTick();
+  const inputs = root.value?.querySelectorAll<HTMLInputElement>(".id input");
+
+  if (inputs)
+    inputs[inputs.length - 1]?.focus();
+}
+
+function del(index: number): void {
+  if (Array.isArray(props.extAttribs.candidateData))
+    props.extAttribs.candidateData.splice(index, 1);
+}
 </script>
 
 <style lang="less" scoped>

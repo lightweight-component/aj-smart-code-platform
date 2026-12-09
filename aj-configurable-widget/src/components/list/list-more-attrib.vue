@@ -47,7 +47,6 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue';
-// import input from "../form-designer/meta/panel/input.vue";
 
 export default defineComponent({
   // components: { input },

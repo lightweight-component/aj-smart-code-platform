@@ -1,12 +1,12 @@
 <template>
     <span>
-        <Input readonly placeholder="请上传文件" v-model="_v" :on-change="fireData()">
+        <Input readonly placeholder="请上传文件" :model-value="fileUrl">
         <template #append>
             <Space split :size="0">
-                <Upload :action="uploadUrl" :before-upload="showFile" :show-upload-list="false" :on-success="onSuccess">
-                    <Button icon="ios-cloud-upload" title="上传文件" @click="">上传文件</Button>
+                <Upload :action="uploadUrl" :show-upload-list="false" :on-success="onSuccess">
+                    <Button icon="ios-cloud-upload" title="上传文件">上传文件</Button>
                 </Upload>
-                <Button icon="ios-cloud-download" title="上传文件" @click="downloadFile">下载文件</Button>
+                <Button icon="ios-cloud-download" title="下载文件" :disabled="!fileUrl" @click="downloadFile">下载文件</Button>
             </Space>
         </template>
         </Input>
@@ -14,69 +14,45 @@
     </span>
 </template>
 
-<script lang="ts">
-export default {
-    props: {
-        value: {
-            required: true
-        },
-        uploadUrl: {
-            type: String,
-            required: true
-        }
-    },
-    data() {
-        return { _v: this.value }
-    },
+<script setup lang="ts">
+import { computed, type ComputedRef } from "vue";
+import { Message } from "view-ui-plus";
 
-    watch: {
-        value(v) {
-            this._v = v;
-        }
-    },
-    methods: {
-        downloadFile(): void {
-            downloadFile(this._v);
-        },
-        showFile(file: any): void {
-            console.log(file);
-            // this.$Message.info(`已选择文件 ${file.name}`);
-        },
-        onSuccess(response: any, file: any): void {
-            console.log(response);
-            let size: number = file.size;
-            size = size / 1024;
-            const sizeStr: string = size.toFixed(2);
+interface UploadResponse {
+    status: boolean;
+    data?: { url: string };
+    message?: string;
+}
 
-            this.$Message.success(`上传成功：${file.name}，大小：${sizeStr}kb`);
+const props = defineProps<{
+    value: unknown; // 当前文件地址，空值表示尚未上传
+    uploadUrl: string; // 接收文件上传的接口地址
+}>();
 
-            if (response.status) {
-                this._v = response.data.url;
-            }
-        },
-        fireData() {
-            if (this._v) {
-                this.$emit('update:modelValue', this._v);
-            }
-        }
+const emit = defineEmits<{
+    "update:modelValue": [url: string]; // 上传成功后将文件地址同步到表单
+}>();
+
+const fileUrl: ComputedRef<string> = computed(() => typeof props.value === "string" ? props.value : "");
+
+function onSuccess(response: UploadResponse, file: File): void {
+    if (!response.status || !response.data?.url) {
+        Message.error(response.message || "上传失败");
+        
+        return;
     }
-};
 
-/**
- * 通过创建临时 <a> 标签并模拟点击，从指定 URL 触发浏览器下载
- * 这个方式会直接让浏览器向 URL 发起请求，不会先将文件加载到内存
- * 
- * @param url - 文件的 URL 地址
- * @param filename - 可选：期望保存的文件名。将作为 download 属性的值。
- */
-function downloadFile(url: string): void {
-    const newWindow: Window | null = window.open(url, '_blank');
+    emit("update:modelValue", response.data.url);
+    const size: string = (file.size / 1024).toFixed(2);
+    Message.success(`上传成功：${file.name}，大小：${size}kb`);
+}
 
-    if (!newWindow) {
-        console.warn("Pop-up window was blocked. Please allow pop-ups for this site.");
-        throw new Error("Download failed: Pop-up window was blocked by the browser.");
-    }
+function downloadFile(): void {
+    if (!fileUrl.value)
+        return;
+
+    const newWindow: Window | null = window.open(fileUrl.value, "_blank");
+    if (!newWindow)
+        Message.warning("下载窗口被拦截，请允许浏览器弹出窗口");
 }
 </script>
-
-<style lang="less" scoped></style>

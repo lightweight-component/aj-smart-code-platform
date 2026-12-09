@@ -18,7 +18,7 @@
     </Row>
 
     <!-- 输入框 -->
-    <Row v-if="isInput()">
+    <Row v-if="isInput">
       <Col span="12">
       <FormItem label="最大长度">
         <Input type="text" class="more-attrib input small" v-model="extAttribs.maxlength" placeholder="最大输入长度" /> &nbsp;
@@ -30,7 +30,7 @@
       </Col>
     </Row>
 
-    <Row v-if="isInput()">
+    <Row v-if="isInput">
       <Col span="12">
       <FormItem label="清空按钮">
         <i-Switch v-model="extAttribs.clearable" />
@@ -48,7 +48,7 @@
       </Col>
     </Row>
 
-    <Row v-if="isInput()">
+    <Row v-if="isInput">
       <Col span="12">
       <FormItem label="头部图标">
         <IconSelector />
@@ -131,46 +131,19 @@
   </Form>
 </template>
 
-<script lang="ts">
+<script setup lang="ts">
+import { computed, type ComputedRef } from "vue";
 import IconSelector from "../../common/icon-select.vue";
 import CandidateData from "./candidate-data.vue";
 
-export default {
-  components: { IconSelector, CandidateData },
-  props: {
-    row: {
-      type: Object,
-      default() {
-        return { ext_attribs: {} };
-      },
-    },
-    extAttribs: {
-      type: Object,
-      required: true,
-      default() {
-        return { ext_attribs: {} };
-      },
-    },
-  },
-  methods: {
-    /**
-     * 是否输入框类型
-     */
-    isInput(): boolean {
-      let row = this.row;
+const props = defineProps({
+  row: { type: Object, default: () => ({ ext_attribs: {} }) }, // 当前字段配置
+  extAttribs: { type: Object, required: true, default: () => ({ ext_attribs: {} }) }, // 字段的扩展属性
+});
 
-      return (
-        row.uiType == 1 ||
-        row.uiType == 18 ||
-        row.uiType == 11 ||
-        row.uiType == 6 ||
-        row.uiType == 16 ||
-        row.uiType == 12 ||
-        row.uiType == 13
-      );
-    },
-  },
-};
+const isInput: ComputedRef<boolean> = computed(() =>
+  [1, 18, 11, 6, 16, 12, 13].includes(Number(props.row.uiType)),
+);
 </script>
 
 <style lang="less" scoped>

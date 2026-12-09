@@ -164,21 +164,6 @@ export default defineComponent({
       searchFields: [],
       isShowListModal: false,
       formListApi: `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/page_no?q_type=FORM`,
-      // cfg: {
-      //     isPage: true,
-      //     page: 2,
-      //     dataBinding: {
-      //         httpMethod: 'GET',
-      //         url: "",
-      //         beforeRequest: '',
-      //         baseParams: ''
-      //     },
-      //     fields: [], // 列配置
-      //     toolbarButtons: [],
-      //     actionButtons: [],
-      //     bindingForm: { id: 0, name: '' }
-      // } as ListFactory_ListConfig,
-
       cfg: {
         dataBinding: {},
         page: 1,
@@ -202,22 +187,6 @@ export default defineComponent({
           minWidth: 50,
           slot: 'action'
         },
-        // {
-        //     title: "预览",
-        //     width: 70,
-        //     render(h: Function, params: any) {
-        //         return h("a", {
-        //             on: {
-        //                 click: (event: Event) => {
-        //                     let FormPerviewLoader = self.$refs.FormPerviewLoader;
-        //                     // @ts-ignore
-        //                     FormPerviewLoader.cfg = FormFactoryMethod.methods.copyValue({}, params.row); // 数据库记录转换到 配置对象;
-        //                     FormPerviewLoader.isShow = true;
-        //                 },
-        //             },
-        //         }, "预览");
-        //     },
-        // },
       ],
     }
   },

@@ -150,6 +150,7 @@ export default defineComponent({
       }
 
       const maxLength: number = Number(this.item.dataWidth ?? this.item.length);
+      
       if (Number.isSafeInteger(maxLength) && maxLength > 0) {
         rules.push({
           message: `${label}不能超过 ${maxLength} 个字符`,

@@ -1,7 +1,7 @@
 <template>
-  <ConfigTable class="form-factory" v-model:name="name" :edit-index="editIndex" :fields="cfg.fields"
-    @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow"
-    @save-row="saveAddRow" @cancel-row="cancelAddRow" @select-fields="fieldsToCfg">
+  <ConfigTable ref="configTable" class="form-factory" v-model:name="name" :edit-index="editIndex" :fields="cfg.fields"
+    @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow" @save-row="saveAddRow"
+    @cancel-row="cancelAddRow" @select-fields="fieldsToCfg">
     <template v-slot:topbar>
       <a @click="jsonBased.isShowJsonBased = true">从JSON新建</a> | 视图：<a @click="view = 'form'"
         :class="{ selected: view == 'form' }">表单</a> | <a @click="view = 'model'"
@@ -25,13 +25,13 @@
 
     <template v-slot:table-fields="scope">
       <div class="input-width">
-        <Input type="text" size="small" v-model="scope.item.name" placeholder="名称为必填项" />
+        <Input type="text" size="small" v-model="asFormField(scope.item).name" placeholder="名称为必填项" />
       </div>
-      <div class="input-width"><Input type="text" size="small" v-model="scope.item.label" /></div>
-      <div class="input-width"><Input type="text" size="small" v-model="scope.item.comment" /></div>
+      <div class="input-width"><Input type="text" size="small" v-model="asFormField(scope.item).label" /></div>
+      <div class="input-width"><Input type="text" size="small" v-model="asFormField(scope.item).comment" /></div>
 
       <div class="input-width" :class="{ hide: view != 'model' }" style="text-align: left;">
-        <Select size="small" title="表单控件类型" v-model="scope.item.uiType" transfer>
+        <Select size="small" title="表单控件类型" v-model="asFormField(scope.item).uiType" transfer>
           <OptionGroup label="字符类型">
             <Option :value="1">VARCHAR</Option>
             <Option :value="18">TEXT</Option>
@@ -55,25 +55,25 @@
       </div>
 
       <div class="number-width">
-        <Input size="small" type="number" v-model="scope.item.length" placeholder="最大长度" />
+        <Input size="small" type="number" v-model="asFormField(scope.item).length" placeholder="最大长度" />
       </div>
 
       <div class="checkbox-width">
-        <Checkbox size="small" v-model="scope.item.isNull" />
+        <Checkbox size="small" v-model="asFormField(scope.item).isNull" />
       </div>
       <div class="number-width" :class="{ hide: view != 'model' }">
-        <Checkbox size="small" v-model="scope.item.isCrossTable" />
+        <Checkbox size="small" v-model="asFormField(scope.item).isCrossTable" />
       </div>
       <div class="number-width" :class="{ hide: view != 'model' }">
-        <Checkbox size="small" v-model="scope.item.isKey" />
+        <Checkbox size="small" v-model="asFormField(scope.item).isKey" />
       </div>
 
       <div class="input-width" :class="{ hide: view != 'model' }">
-        <Input size="small" type="text" v-model="scope.item.defaultValue" placeholder="选填" />
+        <Input size="small" type="text" v-model="asFormField(scope.item).defaultValue" placeholder="选填" />
       </div>
 
       <div class="input-width" :class="{ hide: view != 'form' }" style="text-align: left;">
-        <Select size="small" title="表单控件类型" v-model="scope.item.uiType" transfer>
+        <Select size="small" title="表单控件类型" v-model="asFormField(scope.item).uiType" transfer>
           <OptionGroup label="常用表单组件">
             <Option :value="1">文本输入框 Input</Option>
             <Option :value="18">密码输入框 Password</Option>
@@ -105,7 +105,7 @@
       </div>
 
       <div class="input-width-small" :class="{ hide: view != 'form' }">
-        <Select size="small" v-model="scope.item.uiLayout" transfer>
+        <Select size="small" v-model="asFormField(scope.item).uiLayout" transfer>
           <Option :value="1">单列</Option>
           <Option :value="2">双列</Option>
           <Option :value="3">三列</Option>
@@ -113,7 +113,7 @@
       </div>
 
       <div class="input-width-small" :class="{ hide: view != 'form' }">
-        <Select size="small" v-model="scope.item.jsonType" transfer>
+        <Select size="small" v-model="asFormField(scope.item).jsonType" transfer>
           <Option value="string">文本</Option>
           <Option value="long_string">长文本</Option>
           <Option value="number">数字</Option>
@@ -122,11 +122,11 @@
       </div>
 
       <div class="input-width" :class="{ hide: view != 'form' }">
-        <Input size="small" type="text" v-model="scope.item.regexp" placeholder="校验的正则表达式" />
+        <Input size="small" type="text" v-model="asFormField(scope.item).regexp" placeholder="校验的正则表达式" />
       </div>
 
       <div class="input-width" :class="{ hide: view != 'form' }">
-        <Input size="small" type="text" v-model="scope.item.validMsg" placeholder="验证错误时的信息" />
+        <Input size="small" type="text" v-model="asFormField(scope.item).validMsg" placeholder="验证错误时的信息" />
       </div>
     </template>
 
@@ -135,11 +135,11 @@
     </template>
 
     <template v-slot:config-panel>
-      <ConfigPanel :id="id" :cfg="cfg" :api-root="API" />
+      <ConfigPanel :id="id ?? undefined" :cfg="cfg" :api-root="configPanelApi" />
     </template>
 
     <template v-slot:more-attrib="scope">
-      <MoreAttrib v-if="scope.row" :row="scope.row" :ext-attribs="scope.row.ext_attribs" />
+      <MoreAttrib v-if="scope.row" :row="scope.row" :ext-attribs="asFormField(scope.row).ext_attribs" />
     </template>
 
     <Modal v-model="jsonBased.isShowJsonBased" title="根据 JSON 定义创建表单" width="650" @on-ok="parseJsonBased">
@@ -154,7 +154,225 @@
   </ConfigTable>
 </template>
 
-<script lang="ts" src="./info.ts"></script>
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch, watchPostEffect, type ComputedRef, type Ref } from "vue";
+import { useRoute } from "vue-router";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../../api/http";
+import { runtimeConfig } from "../../../config/runtime";
+import { fieldFromColumn, findNode, newFormConfig, newFormField } from "./info";
+import ConfigTable, { type ConfigField } from "../../common/config-table.vue";
+import FormLoader from "../form-loader.vue";
+import MoreAttrib from "./form-more-attrib.vue";
+import ConfigPanel from "./form-config.vue";
+
+const props = defineProps({
+  apiRoot: String, // 保留调用方传入的接口前缀
+  api: String, // 保留调用方传入的接口地址
+  initId: Number, // 编辑时使用的配置 ID
+  initialConfigId: Number, // 新建时用于填充初始配置的记录 ID
+});
+
+const route: ReturnType<typeof useRoute> = useRoute();
+const configApi: ComputedRef<string> = computed(() => `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config`);
+const configPanelApi: ComputedRef<string> = computed(() => `${runtimeConfig.adminApiRoot}/common_api/widget_config`);
+const configTable = useTemplateRef<InstanceType<typeof ConfigTable>>("configTable"); // 新增字段后滚动到表格底部
+const livePreview = useTemplateRef<InstanceType<typeof FormLoader>>("LivePerview"); // 实时预览组件
+const preview = useTemplateRef<InstanceType<typeof FormLoader>>("preview"); // 弹窗预览组件
+const id: Ref<number | null> = ref(null); // 当前配置记录的 ID
+const configVersion: Ref<number> = ref(0); // 区分不同配置的加载请求和实时预览
+const name: Ref<string> = ref(""); // 当前表单说明
+const cfg: Ref<FormFactory_Config> = ref(newFormConfig()); // 正在编辑的表单配置
+const editIndex: Ref<number> = ref(-1); // 正在新增的字段下标
+const view: Ref<"form" | "model"> = ref("form"); // 当前字段编辑视图
+const isShowPerview: Ref<boolean> = ref(false); // 是否显示预览弹窗
+const jsonBased = reactive({
+  isShowJsonBased: false, // 是否显示从 JSON 新建弹窗
+  jsonStr: '{\n  "clientShortName": "TEST",\n  "FOO": {\n    "NUMBER": 1221,\n    "STR": "BAR22",\n    "BOOLEAN": true,\n    "NULL": null,\n    "ARRAY": [1, "STR", null],\n    "OBJ": { "ZXY": "DD" }\n  }\n}',
+});
+
+onMounted(() => switchConfig(route.query.id ?? props.initId, true));
+onBeforeUnmount(() => configVersion.value++);
+watch(() => route.query.id, value => switchConfig(value));
+
+watchPostEffect(() => {
+  if (livePreview.value)
+    livePreview.value.cfg = cfg.value;
+
+  if (preview.value)
+    preview.value.cfg = cfg.value;
+});
+
+function switchConfig(value: unknown, loadTemplate = false): void {
+  const nextId: number = typeof value === "string" || typeof value === "number" ? Number(value) : 0;
+  configVersion.value++;
+  id.value = Number.isSafeInteger(nextId) && nextId !== 0 ? nextId : null;
+  name.value = "";
+  cfg.value = newFormConfig();
+  editIndex.value = -1;
+  view.value = "form";
+  isShowPerview.value = false;
+
+  const configId: number | undefined = id.value ?? (loadTemplate ? props.initialConfigId : undefined);
+
+  if (configId)
+    void loadConfig(configId);
+}
+
+async function loadConfig(configId: number): Promise<void> {
+  const version: number = configVersion.value;
+
+  try {
+    const response = await requestResponse<{ name: string; config: FormFactory_Config } | null>(`${configApi.value}/${configId}`);
+
+    if (version !== configVersion.value)
+      return;
+
+    if (!response.data) {
+      Message.warning(response.message || "获取配置失败");
+      return;
+    }
+
+    name.value = response.data.name;
+    cfg.value = response.data.config;
+    cfg.value.fields.forEach(field => { field.ext_attribs ??= {}; });
+  } catch (error: unknown) {
+    if (version === configVersion.value)
+      Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+async function saveOrUpdate(): Promise<void> {
+  if (!name.value) {
+    Message.error("保存失败。请输入名称");
+
+    return;
+  }
+
+  const version: number = configVersion.value;
+  const isEditing: boolean = Boolean(id.value);
+  const body: ConfigurableWidgetPO = {
+    name: name.value,
+    config: JSON.stringify(cfg.value, null, 1),
+    type: "FORM",
+  };
+
+  if (id.value)
+    body.id = id.value;
+
+  try {
+    const response = await requestResponse<{ newlyId: number }>(configApi.value, {
+      method: isEditing ? "PUT" : "POST",
+      body,
+    });
+
+    if (!response.status) {
+      Message.warning(response.message || "保存失败");
+      return;
+    }
+
+    if (!isEditing && version === configVersion.value)
+      id.value = response.data.newlyId;
+
+    Message.success(isEditing ? "修改成功" : "创建成功");
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+async function addRow(): Promise<void> {
+  cfg.value.fields.push(newFormField());
+  editIndex.value = cfg.value.fields.length - 1;
+  await nextTick();
+  const container = configTable.value?.$el.querySelector(".content-panel");
+
+  if (container)
+    container.scrollTop = container.scrollHeight;
+}
+
+function saveAddRow(): void {
+  const field: FormFactory_ItemConfig | undefined = cfg.value.fields[editIndex.value];
+
+  if (!field?.name || !field.label) {
+    Message.error("请填写完整内容");
+    return;
+  }
+
+  editIndex.value = -1;
+}
+
+function cancelAddRow(): void {
+  if (editIndex.value === -1)
+    return;
+
+  cfg.value.fields.splice(editIndex.value, 1);
+  editIndex.value = -1;
+}
+
+type EditorField = FormFactory_ItemConfig & { isCrossTable?: boolean };
+
+function asFormField(field: ConfigField): EditorField {
+  return field as EditorField;
+}
+
+function syncData(fields: ConfigField[]): void {
+  if (editIndex.value !== -1)
+    editIndex.value = fields.indexOf(cfg.value.fields[editIndex.value]);
+
+  cfg.value.fields = fields as FormFactory_ItemConfig[];
+}
+
+function fieldsToCfg(selected: SelectedTable | null): void {
+  if (!selected?.fields?.length) {
+    Message.warning("未选择任何字段");
+
+    return;
+  }
+
+  cfg.value.fields = selected.fields.map(fieldFromColumn);
+  editIndex.value = -1;
+
+  if (selected.comment)
+    name.value = selected.comment;
+}
+
+function parseJsonBased(): void {
+  try {
+    const json: unknown = JSON.parse(jsonBased.jsonStr);
+    const options: JsonBased = cfg.value.jsonBased ?? { isJsonBased: false, key: "FOO" };
+    const target: unknown = findNode(json, options.key.split("."));
+
+    if (target === null || typeof target !== "object") {
+      Message.warning("没有找到用于创建表单的 JSON 对象");
+      return;
+    }
+
+    for (const [key, value] of Object.entries(target)) {
+      const field: FormFactory_ItemConfig = newFormField();
+      field.name = key;
+
+      if (typeof value === "number") {
+        field.jsonType = "number";
+        field.uiType = 11;
+      } else if (typeof value === "boolean") {
+        field.jsonType = "boolean";
+        field.uiType = 3;
+      }
+
+      cfg.value.fields.push(field);
+    }
+
+    cfg.value.jsonBased = { ...options, isJsonBased: true };
+    view.value = "form";
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "解析 JSON 失败");
+  }
+}
+
+function perview(): void {
+  isShowPerview.value = true;
+}
+</script>
 
 <style lang="less" scoped>
 fieldset.hr {

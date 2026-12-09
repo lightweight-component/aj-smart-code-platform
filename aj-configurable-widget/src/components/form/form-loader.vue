@@ -100,27 +100,6 @@ export default defineComponent({
         } else
           this.$Message.error(j.message || '失败，原因未知！');
       }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-      // let cfg: FormFactory_Config = this.cfg, api: DataBinding;
-
-      // let callback = (j: RepsonseResult) => {
-      //   if (j.status) {
-      //     this.$Message.success(j.message);
-      //     setTimeout(() => location.hash = location.hash + '&entityId=' + j.data, 2000);
-      //   } else
-      //     this.$Message.error(j.message || '创建失败，原因未知！');
-      // };
-
-      // if (cfg.isRESTful_writeApi) {
-      //   api = cfg.updateApi;
-      //   let r: ManagedRequest = this._initParams(api);
-
-      //   post(r.url, callback, r.params);
-      // } else {
-      //   api = cfg.createApi;
-      //   let r: ManagedRequest = this._initParams(api);
-
-      //   (api.httpMethod == 'post' ? post : put)(r.url, callback, r.params);
-      // }
     },
     /**
       * 更新

@@ -4,7 +4,8 @@
     <TabPane label="表单配置">
       <Form :label-width="120">
         <FormItem label="记录 id">{{ id }}</FormItem>
-        <FormItem label="Label 宽度"><Input type="number" v-model="cfg.labelWidth" :number="true" style="width:150px" /></FormItem>
+        <FormItem label="Label 宽度"><Input type="number" v-model="cfg.labelWidth" :number="true" style="width:150px" />
+        </FormItem>
       </Form>
     </TabPane>
 
@@ -70,24 +71,20 @@
 
 </template>
 
-<script lang="ts">
-export default {
-  props: {
-    id: { type: Number, required: false },
-    cfg: { type: Object, required: true },
-    apiRoot: { type: String, required: true }, // API 选择器需要这个属性
-  },
-  methods: {
-    copy(): void {
-      this.cfg.createApi = this.cfg.infoApi;
-      this.cfg.editApi = this.cfg.infoApi;
+<script setup lang="ts">
+import { Notice } from "view-ui-plus";
 
-      // this.$Copy({ text });
-      // this.$Message.success('已复制到剪贴板');
-      this.$Notice.success({ title: '复制成功' });
-    }
-  }
-};
+const props = defineProps({
+  id: Number, // 当前配置记录的 ID
+  cfg: { type: Object, required: true }, // 正在编辑的表单配置
+  apiRoot: { type: String, required: true }, // API 接口前缀
+});
+
+function copy(): void {
+  props.cfg.createApi = props.cfg.infoApi;
+  props.cfg.editApi = props.cfg.infoApi;
+  Notice.success({ title: "复制成功" });
+}
 </script>
 
 <style lang="less" scope>
