@@ -84,6 +84,7 @@
 
 <script>
 import { VueDraggable } from "vue-draggable-plus";
+import { runtimeConfig } from "../../config/runtime";
 import DataModelSelector from "./data-model-selector.vue";
 
 const fieldKeys = new WeakMap();
@@ -97,7 +98,7 @@ export default {
   },
   data() {
     return {
-      apiRoot: window.config.dsApiRoot,
+      apiRoot: runtimeConfig.adminApiRoot,
       isShowLivePerview: false,
       isShowMoreConfig: false,
       isShowMoreAttrib: false, // 是否显示更多的配置（某个属性的）

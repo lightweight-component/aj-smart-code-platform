@@ -13,6 +13,7 @@
 <script lang="ts">
 import { defineComponent, ref } from 'vue';
 import { requestResponse, type ApiResponse } from '../../api/http';
+import { runtimeConfig } from '../../config/runtime';
 import { getRealUrl, formatDate } from '../common/utils.js';
 import FromRenderer from "./renderer/form-factory-renderer.vue";
 
@@ -65,7 +66,7 @@ export default defineComponent({
       if (!this.entityId)
         this.FromRenderer.data = {};
 
-      requestResponse<any>(`${window.config.dsApiRoot}/common_api/ds_widget_config/${this.formId}`).then((j: ApiResponse<any>) => {
+      requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${this.formId}`).then((j: ApiResponse<any>) => {
         if (j && j.status) {
           this.cfg = j.data.config;
 
@@ -79,7 +80,7 @@ export default defineComponent({
     /**
      * 创建
      */
-    create(): void {
+    async create(): Promise<void> {
       const api: string = this.cfg.infoApi;
 
       if (!api) {
@@ -87,9 +88,11 @@ export default defineComponent({
         return;
       }
 
+      if (!await this.FromRenderer.validate())
+        return;
+
       const data: any = this._getSaveData();
       delete data.id;
-
       requestResponse<any>(getRealUrl(api), { method: 'POST', body: data }).then((j: ApiResponse<any>) => {
         if (j.status) {
           this.status = 2;
@@ -122,13 +125,16 @@ export default defineComponent({
     /**
       * 更新
       */
-    update(): void {
+    async update(): Promise<void> {
       const api: string = this.cfg.infoApi;
 
       if (!api) {
         console.error("API doesn't exist");
         return;
       }
+
+      if (!await this.FromRenderer.validate())
+        return;
 
       const data: any = this._getSaveData();
 

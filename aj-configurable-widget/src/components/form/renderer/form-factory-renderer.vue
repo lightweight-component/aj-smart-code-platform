@@ -59,10 +59,14 @@ export default {
 
         const rows = children.map(columns => h(Row, null, { default: () => columns }));
 
-        return h(Form, { ref: 'formDynamic', 'label-width': this.cfg.labelWidth || 80, 'label-colon': this.status === 0 }, { default: () => rows });
+        return h(Form, { ref: 'formDynamic', model: this.data, 'label-width': this.cfg.labelWidth || 80, 'label-colon': this.status === 0 }, { default: () => rows });
     },
 
     methods: {
+        validate(): Promise<boolean> {
+            const form = this.$refs.formDynamic as { validate(): Promise<boolean> } | undefined;
+            return form?.validate() ?? Promise.resolve(true);
+        },
         handleAdd(): void {
             this.index++;
             this.formDynamic.fields.push({

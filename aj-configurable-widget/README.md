@@ -38,7 +38,7 @@ import "@ajax-js/configurable-widget/style.css";
 </template>
 ```
 
-这里的 `101` 和 `201` 分别是列表和表单的**配置 ID**。在应用加载前设置 `window.config.dsApiRoot` 作为配置和数据接口的根路径，并设置 `window.__AJ_DATASERVICE_CONFIG__.adminApiRoot` 供管理列表使用。若接口配置使用了 `{iam_prefix}`，还需设置 `window.config.iamApi`。
+这里的 `101` 和 `201` 分别是列表和表单的**配置 ID**。配置、管理和数据接口统一使用 `runtimeConfig.adminApiRoot`。可在应用加载前设置 `window.__AJ_DATASERVICE_CONFIG__.adminApiRoot`，或在构建时设置 `VITE_DS_API_ROOT`；两者都未设置时默认为 `/api`。若接口配置使用了 `{iam_prefix}`，还需设置 `window.config.iamApi`。
 
 使用管理页的新建和编辑入口时，在宿主应用中注册配置编辑路由：
 

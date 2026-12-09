@@ -23,7 +23,7 @@
       <!-- <Button :disabled="true" icon="md-delete" style="margin: 0 10px">删除</Button> -->
       </Col>
       <Col span="12" style="text-align:right;">
-      <Tooltip class="ivu-ml" content="刷新" placement="top">
+      <Tooltip class="ivu-ml" content="刷新ss" placement="top">
         <Icon size="20" type="ios-refresh" @click="getData" style="cursor: pointer;" />
       </Tooltip>
       </Col>
@@ -50,8 +50,9 @@
 
 <script lang="ts">
 import { defineComponent, ref } from 'vue';
-import FromRenderer from '../form/renderer/form-factory-renderer.vue';
 import { requestResponse, type ApiResponse } from '../../api/http';
+import { runtimeConfig } from '../../config/runtime';
+import FromRenderer from '../form/renderer/form-factory-renderer.vue';
 
 /**
  * 列表渲染器
@@ -275,7 +276,7 @@ function prepareRequest(dataBinding: DataBinding, params?: any, cmp?: any): Mana
   let url: string = dataBinding.url;
 
   if (url.indexOf(API_ROOT_PREFIX) != -1)
-    url = dataBinding.url.replace(API_ROOT_PREFIX, window['config'].dsApiRoot);
+    url = dataBinding.url.replace(API_ROOT_PREFIX, runtimeConfig.adminApiRoot);
 
   if (!params)
     params = {};
@@ -294,6 +295,7 @@ function prepareRequest(dataBinding: DataBinding, params?: any, cmp?: any): Mana
 </script>
 
 <style scoped>
+
 .searchFieldInput {
   width: 240px;
   margin: 10px 10px 0px 0;

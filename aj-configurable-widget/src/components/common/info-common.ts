@@ -1,4 +1,5 @@
 import { requestResponse, type ApiResponse } from '../../api/http';
+import { runtimeConfig } from '../../config/runtime';
 
 type Common = {
     id: number | null,
@@ -68,7 +69,7 @@ export default {
         getDataBase(cb: Function): void {
             const configId = this.id || this.initialConfigId;
             const version = this.configVersion;
-            requestResponse<any>(`${window.config.dsApiRoot}/common_api/ds_widget_config/${configId}`).then((j: ApiResponse<any>) => {
+            requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${configId}`).then((j: ApiResponse<any>) => {
                 if (version !== this.configVersion)
                     return;
                 let r: any = j.data;
@@ -110,14 +111,14 @@ export default {
             if (this.id) {
                 valueObj.id = this.id;
 
-                requestResponse<any>(`${window.config.dsApiRoot}/common_api/ds_widget_config`, { method: 'PUT', body: valueObj }).then((j: ApiResponse<any>) => {
+                requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config`, { method: 'PUT', body: valueObj }).then((j: ApiResponse<any>) => {
                     if (j.status)
                         this.$Message.success('修改成功');
                     else
                         this.$Message.warning(j.message);
                 }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
             } else
-                requestResponse<any>(`${window.config.dsApiRoot}/common_api/ds_widget_config`, { method: 'POST', body: valueObj }).then((j: ApiResponse<any>) => {
+                requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config`, { method: 'POST', body: valueObj }).then((j: ApiResponse<any>) => {
                     if (j.status) {
                         this.$Message.success('创建成功');
                         if (version === this.configVersion)

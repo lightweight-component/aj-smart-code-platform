@@ -89,9 +89,7 @@ export default defineComponent({
     },
 
     getApiUrl(): string {
-      if (this.mockListManagement)
-        return runtimeConfig.adminApiRoot + '/common_api/ds_widget_config';
-      return window.config.dsApiRoot + '/common_api/ds_widget_config';
+      return runtimeConfig.adminApiRoot + '/common_api/ds_widget_config';
     },
     /**
      * 预览

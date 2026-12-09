@@ -135,6 +135,7 @@
 
 <script lang="ts">
 import { defineComponent, ref } from 'vue';
+import { runtimeConfig } from '../../config/runtime';
 import { cellRender } from './list-loader.vue';
 import ListRenderer from './list-factory-renderer.vue';
 import MoreAttrib from './list-more-attrib.vue';
@@ -164,7 +165,7 @@ export default defineComponent({
       selectedTable: {} as SelectedTable,
       searchFields: [],
       isShowListModal: false,
-      formListApi: `${window.config.dsApiRoot}/common_api/ds_widget_config/page_no?q_type=FORM`,
+      formListApi: `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/page_no?q_type=FORM`,
       // cfg: {
       //     isPage: true,
       //     page: 2,

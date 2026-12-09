@@ -1,8 +1,9 @@
 <template>
   <ConfigTable ref="configTable" class="form-factory">
     <template v-slot:topbar>
-      <a @click="jsonBased.isShowJsonBased = true">从JSON新建</a> | 视图：<a @click="view = 'form'" :class="{ selected: view == 'form' }">表单</a> | <a
-        @click="view = 'model'" :class="{ selected: view == 'model' }">模型</a> |
+      <a @click="jsonBased.isShowJsonBased = true">从JSON新建</a> | 视图：<a @click="view = 'form'"
+        :class="{ selected: view == 'form' }">表单</a> | <a @click="view = 'model'"
+        :class="{ selected: view == 'model' }">模型</a> |
     </template>
 
     <template v-slot:table-header>

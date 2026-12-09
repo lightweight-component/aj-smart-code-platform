@@ -1,5 +1,5 @@
 <template>
-  <FormItem :label="item.label">
+  <FormItem :label="item.label" :prop="item.name" :rules="requiredRule">
     <!--      <Row>
         <Col span="18"> -->
     <!-- 查看模式（只读） -->
@@ -98,12 +98,19 @@
 
 <script lang="ts">
 import { defineComponent } from 'vue';
-import { requestResponse, type ApiResponse } from '../../../api/http';
-import FileUpload from '../widgets/file-upload.vue';
+import { requestResponse } from '../../../api/http';
+import { runtimeConfig } from '../../../config/runtime';
 import { formatDate } from '../../common/utils';
 import type { CandidateOption } from '../../../types/candidate-data';
+import FileUpload from '../widgets/file-upload.vue';
 
 type CandidateRow = Record<string, unknown>;
+
+export interface RequiredRule {
+  required: true;
+  message: string;
+  validator: (rule: unknown, value: unknown) => boolean;
+}
 
 export default defineComponent({
   components: { FileUpload },
@@ -119,21 +126,45 @@ export default defineComponent({
     }
   },
   computed: {
+    requiredRule(): RequiredRule[] {
+      if (this.status === 0 || this.item.isNull !== true)
+        return [];
+
+      return [{
+        required: true,
+        message: `${this.item.label || this.item.name}为必填项`,
+        validator(_rule: unknown, value: unknown): boolean {
+          if (typeof value === 'string')
+            return value.trim().length > 0;
+
+          if (Array.isArray(value))
+            return value.length > 0;
+
+          return value != null;
+        }
+      }];
+    },
     candidateOptions(): CandidateOption[] {
       const ext = this.item.ext_attribs;
+
       return Number(ext?.type) === 1 ? this.remoteCandidateOptions : (ext?.candidateData ?? []);
     },
     candidateApiConfig(): { api: string; keyField: string; valueField: string } | null {
-      if (this.status === 0 || ![2, 3, 4].includes(Number(this.item.uiType))) return null;
+      if (this.status === 0 || ![2, 3, 4].includes(Number(this.item.uiType)))
+        return null;
 
       const ext = this.item.ext_attribs;
-      if (Number(ext?.type) !== 1) return null;
+
+      if (Number(ext?.type) !== 1)
+        return null;
 
       const { api, keyField, valueField } = ext;
+
       return api && keyField && valueField ? { api, keyField, valueField } : null;
     },
     formattedDate(): string {
       const value: any = this.data[this.item.name];
+
       if (value == null || value === '')
         return '';
 
@@ -147,7 +178,9 @@ export default defineComponent({
       immediate: true,
       async handler(config, _previous, onCleanup) {
         this.remoteCandidateOptions = [];
-        if (!config) return;
+
+        if (!config)
+          return;
 
         const controller = new AbortController();
         const { signal } = controller;
@@ -156,16 +189,25 @@ export default defineComponent({
 
         try {
           const resp = await requestResponse<CandidateRow[] | { list: CandidateRow[] }>(api, { signal });
-          if (signal.aborted) return;
-          if (!resp.status) throw new Error(resp.message || '获取候选数据失败');
+
+          if (signal.aborted)
+            return;
+
+          if (!resp.status)
+            throw new Error(resp.message || '获取候选数据失败');
 
           const rows = Array.isArray(resp.data) ? resp.data : resp.data?.list;
-          if (!Array.isArray(rows)) throw new Error('候选数据接口未返回列表');
+
+          if (!Array.isArray(rows))
+            throw new Error('候选数据接口未返回列表');
 
           this.remoteCandidateOptions = rows.flatMap(row => {
             const name = row?.[keyField];
             const value = row?.[valueField];
-            if (name == null || (typeof value !== 'string' && typeof value !== 'number')) return [];
+
+            if (name == null || (typeof value !== 'string' && typeof value !== 'number'))
+              return [];
+
             return [{ name: String(name), value }];
           });
         } catch (error: unknown) {
@@ -183,9 +225,9 @@ export default defineComponent({
       let url: string;
 
       if (selectedId)
-        url = `${window.config.dsApiRoot}/data_dict/${dataDictId}?selectedId=${selectedId}`;
+        url = `${runtimeConfig.adminApiRoot}/data_dict/${dataDictId}?selectedId=${selectedId}`;
       else
-        url = `${window.config.dsApiRoot}/data_dict/${dataDictId}`;
+        url = `${runtimeConfig.adminApiRoot}/data_dict/${dataDictId}`;
 
       requestResponse<any>(url).then(resp => {
         if (resp.status) {

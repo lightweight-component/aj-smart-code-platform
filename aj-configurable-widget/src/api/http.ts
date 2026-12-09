@@ -49,9 +49,16 @@ export async function requestResponse<T>(url: string, options: RequestOptions = 
   if (!/application\/(?:[\w.-]+\+)?json\b/i.test(contentType))
     throw new Error("接口未返回 JSON；请检查 VITE_DS_API_ROOT 或 VITE_DEV_PROXY_TARGET 配置");
   const result: unknown = await response.json();
-  if (!result || typeof result !== "object" || typeof (result as ApiResponse<T>).status !== "boolean")
-    throw new Error("接口响应格式错误：缺少 boolean 类型的 status 字段");
-  return result as ApiResponse<T>;
+
+  if (!result || typeof result !== "object" || !("status" in result))
+    throw new Error("接口响应格式错误：status 必须为布尔值或数字 0/1");
+
+  const status: unknown = result.status;
+
+  if (typeof status !== "boolean" && status !== 0 && status !== 1)
+    throw new Error("接口响应格式错误：status 必须为布尔值或数字 0/1");
+
+  return { ...result, status: status === true || status === 1 } as ApiResponse<T>;
 }
 
 /** 获取业务数据，HTTP、格式和业务错误均抛出异常。 */

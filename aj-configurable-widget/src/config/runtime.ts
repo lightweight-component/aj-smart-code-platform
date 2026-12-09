@@ -8,6 +8,7 @@ export interface RuntimeConfig {
 declare global {
   interface Window {
     __AJ_DATASERVICE_CONFIG__?: Partial<RuntimeConfig>;
+    config?: { iamApi?: string };
   }
 }
 

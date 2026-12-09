@@ -23,16 +23,23 @@
                             :placeholder="'请输入' + widgetName_ + '名称'" />
                     </div>
                     <div class="toolbar">
+
+                        <Tooltip v-if="showExportCvsBtn" class="ivu-ml" content="导出 CSV" placement="top">
+                            <button type="button" class="export-csv-button" aria-label="导出 CSV"
+                                @click="exportCsv(list.columns, list.data)">
+                                <Icon size="20" type="md-download" />
+                            </button>
+                        </Tooltip>
+
                         <Tooltip class="ivu-ml" content="刷新" placement="top">
                             <Icon size="20" type="ios-refresh" @click="getData" style="cursor: pointer;" />
                         </Tooltip>
-
                         <slot name="toolbar"></slot>
-                        <Button v-if="showCreateBtn" type="primary" icon="md-add" @click="onCreate">新建{{ widgetName_
-                            }}</Button>
+                        <Button v-if="showCreateBtn" type="primary" icon="md-add" @click="onCreate">新建{{
+                            widgetName_ }}</Button>
                     </div>
                 </div>
-                <Table style="clear:both" :columns="list.columns" :data="list.data" :loading="list.loading">
+                <Table ref="table" style="clear:both" :columns="list.columns" :data="list.data" :loading="list.loading">
                     <template v-slot:action="{ row }">
                         <slot name="list_action" :item="row"></slot>
 
@@ -62,8 +69,9 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { defineComponent, useTemplateRef } from 'vue';
 import { requestResponse, type ApiResponse } from '../../api/http';
+import { runtimeConfig } from '../../config/runtime';
 import { getRealUrl } from '../common/utils.js';
 import type { iViewTableColumn, JsonParam, ListFactory_ListConfig_New, TableColumn } from "../../types/list-widget";
 import List from '../common/common-ui';
@@ -71,6 +79,21 @@ import FormLoader from "../form/form-loader.vue";
 
 export default defineComponent({
     name: "ListLoader",
+    setup() {
+        const table = useTemplateRef<{
+            exportCsv(options: { filename: string; columns: unknown[]; data: unknown[] }): void;
+        }>("table");
+
+        function exportCsv(columns: unknown[], data: unknown[]): void {
+            table.value?.exportCsv({
+                filename: 'Export data',
+                columns: columns.filter(column => (column as { slot?: string }).slot !== 'action'),
+                data,
+            });
+        }
+
+        return { exportCsv };
+    },
     components: { FormLoader },
     props: {
         createRoute: { type: String, required: false },     // 新建事件触发时候，进入的路由地址
@@ -81,6 +104,7 @@ export default defineComponent({
         modalInfo: { type: Boolean, required: false, default: true }, // 是否弹窗显示详情，false 为进入新页面
         showCreateBtn: { type: Boolean, default: false },// 是否显示创建按钮
         showEditBtn: { type: Boolean, default: true }, // 是否显示 编辑 按钮
+        showExportCvsBtn: { type: Boolean, default: false }, // 是否显示 导出 CVS 按钮
         editBtnAsView: { type: Boolean, default: false },// 是否改编辑按钮为查看按钮
     },
     data() {
@@ -117,7 +141,7 @@ export default defineComponent({
          * 加载列定义
          */
         getRemoteColDef(): void {
-            requestResponse<any>(`${window.config.dsApiRoot}/common_api/ds_widget_config/${this.colDefId}`).then((j: ApiResponse<any>) => {
+            requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${this.colDefId}`).then((j: ApiResponse<any>) => {
                 this.list.loading = false;
 
                 if (j.status) {
@@ -238,7 +262,7 @@ export default defineComponent({
                 // 分页接口 /resource/page_no 对应的删除接口为 /resource/{id}。
                 const resourceUrl = this.listApiUrl_.split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\/page_no$/, '');
                 const resp = await requestResponse(`${resourceUrl}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-                
+
                 List.afterDelete(() => {
                     const index = this.list.data.findIndex(row => row && typeof row === 'object' && 'id' in row && row.id === id);
                     if (index !== -1) {
@@ -563,6 +587,14 @@ function customRender(arr: JsonParam[]): (h: (a: string, b: any) => any, params:
 </script>
 
 <style scoped>
+.export-csv-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
 .toolbar {
     margin-bottom: 20px;
     overflow: hidden;
