@@ -3,8 +3,8 @@
     1、数据源 <Select v-model="datasource.id" style="width:200px;margin-right: 20px;" placeholder="请先选择一个数据源">
       <Option v-for="item in datasource.list" :key="item.id" :value="item.id">{{ item.name }}</Option>
     </Select>
-    <span v-if="database.isShow">数据库 </span>
-    <Select v-if="database.isShow" v-model="database.name" style="width:200px;margin-right: 20px;" placeholder="选择数据库">
+    <span v-if="showDatabases">数据库 </span>
+    <Select v-if="showDatabases" v-model="database.name" style="width:200px;margin-right: 20px;" placeholder="选择数据库">
       <Option v-for="(item, index) in database.list" :key="index" :value="item">{{ item }}</Option>
     </Select>
 
@@ -44,201 +44,186 @@
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
-import { requestResponse, type ApiResponse } from '../../api/http';
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref, watch, type ComputedRef, type Ref } from "vue";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
 
-/**
- * 表信息
- */
 interface TableInfo {
   tableName: string;
   comment: string;
 }
 
-interface Entity {
+interface Datasource {
   id: number;
   name: string;
-  type: string;
-  comment: string;
-  isKey: boolean;
-  defaultValue: string;
+  crossDB?: boolean;
 }
 
-export default defineComponent({
-  props: {
-    apiRoot: { type: String, required: true },  // 接口前缀
-    isSingleSelect: { type: Boolean, default: false } // 是否只允许选择一个字段
-  },
-  data() {
-    return {
-      API: `${this.apiRoot}/datasource`,
-      datasource: {
-        id: 0,
-        list: [] as Entity[],
-        name: ''
-      },
-      database: {
-        isShow: false,
-        name: '',
-        list: []
-      },
-      tables: [] as TableInfo[],
-      selectedTableName: '', // 选中的表名
-      selectedTableComment: '', // 选中的表的注释
-      fields: [] as CheckableDataBaseColumnMeta[]
-    };
-  },
+type ColumnMetadata = Omit<CheckableDataBaseColumnMeta, "isKey"> & {
+  isKey?: boolean | string;
+  default?: CheckableDataBaseColumnMeta["defaultValue"];
+};
 
-  mounted(): void {
-    this.getDatasource();
-  },
+const props = defineProps({
+  apiRoot: { type: String, required: true }, // 数据服务接口前缀
+  isSingleSelect: { type: Boolean, default: false }, // 是否只允许选择一个字段
+});
 
-  methods: {
-    /**
-     * 获取数据源
-     */
-    getDatasource(): void {
-      let params: any = { start: 0, limit: 999 };
+const datasourceApi: ComputedRef<string> = computed(() => `${props.apiRoot}/datasource`);
+const datasource = reactive({ id: 0, list: [] as Datasource[] }); // 当前数据源和可选项
+const selectedDatasource: ComputedRef<Datasource | undefined> = computed(() =>
+  datasource.list.find(item => item.id === datasource.id),
+);
+const database = reactive({ name: "", list: [] as string[] }); // 当前数据库和可选项
+const showDatabases: ComputedRef<boolean> = computed(() => Boolean(selectedDatasource.value?.crossDB));
+const tables: Ref<TableInfo[]> = ref([]); // 当前数据源或数据库的表
+const selectedTableName: Ref<string> = ref(""); // 当前选中的表名
+const selectedTableComment: Ref<string> = ref(""); // 当前选中的表注释
+const fields: Ref<CheckableDataBaseColumnMeta[]> = ref([]); // 当前表的字段及勾选状态
 
-      requestResponse<any>(this.API, { params: params }).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          this.datasource.list = j.data;
+onMounted(async () => {
+  try {
+    const response = await requestResponse<Datasource[]>(datasourceApi.value, {
+      params: { start: 0, limit: 999 },
+    });
 
-          if (this.datasource.list[0])
-            this.datasource.id = this.datasource.list[0].id; // 默认显示第一个数据源的
-        } else
-          this.$Message.error('获取数据源失败');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-
-    /**
-     * 获取表
-     */
-    getTables(): void {
-      let url: string = `${this.API}/${this.datasource.id}/all_tables_comment`;
-
-      if (this.database.isShow)
-        url += '?dbName=' + this.database.name;
-
-      requestResponse<any>(url).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          let arr: TableInfo[] = j.data as TableInfo[];
-          arr.sort(sortFn);
-          this.tables = arr;
-
-          if (this.tables[0]) {
-            this.selectedTableName = this.tables[0].tableName;
-            this.selectedTableComment = this.tables[0].comment;
-          }
-        } else
-          this.$Message.error('获取表失败');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-
-    /**
-     * 获取字段
-     */
-    getFields(): void {
-      let url: string = `${this.API}/${this.datasource.id}/table_all_column/${this.selectedTableName}`;
-
-      if (this.database.isShow)
-        url += '?dbName=' + this.database.name;
-
-      requestResponse<any>(url).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          let arr: any[] = j.data as any[];
-          arr.sort(sortFn);
-
-          this.fields = arr.map((item: CheckableDataBaseColumnMeta) => {
-            let obj: any = item;
-            item.isKey = obj.isKey === 'true';
-            item.defaultValue = obj.default;
-            (item as CheckableDataBaseColumnMeta).checked = false;
-
-            return item;
-          });
-        } else
-          this.$Message.error('获取字段列表失败');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-
-    /**
-     * 返回选择结果
-     * 
-     * @returns 
-     */
-    getSelected(): SelectedTable | null {
-      const fields: CheckableDataBaseColumnMeta[] = this.fields.filter((item: CheckableDataBaseColumnMeta) => item.checked);
-      const selectedTable: SelectedTable = {
-        datasourceId: this.datasource.id, datasourceName: this.datasource.name,
-        tableName: this.selectedTableName, comment: this.selectedTableComment
-      };
-
-      if (this.isSingleSelect) {
-        if (fields.length > 1) {
-          this.$Message.warning('请只选择一个字段');
-          return null;
-        }
-
-        selectedTable.field = fields[0];
-      } else
-        selectedTable.fields = fields;
-
-      return selectedTable;
-    },
-
-    /**
-     * 全选字段
-     */
-    selectAllField(): void {
-      this.fields.forEach((item: CheckableDataBaseColumnMeta) => item.checked = true);
-    },
-    getDatabase(id: number): void {
-      requestResponse<any>(this.API + '/../data_service/getDatabases', { params: { datasourceId: id } }).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          this.database.list = j.data;
-          this.database.name = this.database.list[0]; // 默认显示第一个数据库的
-        } else
-          this.$Message.warning('获取数据库名失败');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    }
-  },
-  watch: {
-    'datasource.id'(v: number): void {
-      this.getTables(); // 会重复执行，没有 库名 FIXME
-
-      // 为了获取 getDatasourceName
-      this.datasource.list.forEach((item: any) => {
-        if (item.id == v) {
-          this.datasource.name = item.name;
-
-          if (item.crossDB) {// 显示选择库
-            this.database.isShow = true;
-            this.getDatabase(item.id);
-          } else
-            this.database.isShow = false;
-        }
-      });
-    },
-    selectedTableName(v: string): void {
-      this.getFields();
-    },
-    'database.name'(dbName: string): void {
-      this.getTables();
-    }
+    if (response.status) {
+      datasource.list = response.data;
+      datasource.id = datasource.list[0]?.id ?? 0;
+    } else
+      Message.error("获取数据源失败");
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
   }
 });
 
-const sortFn = (a: any, b: any): number => {
-  if (a.tableName > b.tableName)
-    return 1;
+watch(() => datasource.id, async (id, _previous, onCleanup) => {
+  database.name = "";
+  database.list = [];
+  if (!id || !showDatabases.value)
+    return;
 
-  if (a.tableName < b.tableName)
-    return -1;
+  const controller: AbortController = new AbortController();
+  onCleanup(() => controller.abort());
 
-  return 0;
+  try {
+    const response = await requestResponse<string[]>(`${props.apiRoot}/data_service/getDatabases`, {
+      params: { datasourceId: id },
+      signal: controller.signal,
+    });
+
+    if (controller.signal.aborted)
+      return;
+
+    if (response.status) {
+      database.list = response.data;
+      database.name = database.list[0] ?? "";
+    } else
+      Message.warning("获取数据库名失败");
+  } catch (error: unknown) {
+    if (!controller.signal.aborted)
+      Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+});
+
+watch([() => datasource.id, () => database.name], async ([id, dbName], _previous, onCleanup) => {
+  tables.value = [];
+  selectedTableName.value = "";
+  selectedTableComment.value = "";
+  fields.value = [];
+  if (!id || (showDatabases.value && !dbName))
+    return;
+
+  const controller: AbortController = new AbortController();
+  onCleanup(() => controller.abort());
+
+  try {
+    const response = await requestResponse<TableInfo[]>(`${datasourceApi.value}/${id}/all_tables_comment`, {
+      params: showDatabases.value ? { dbName } : undefined,
+      signal: controller.signal,
+    });
+
+    if (controller.signal.aborted)
+      return;
+
+    if (response.status) {
+      tables.value = response.data.sort((a, b) => {
+        if (a.tableName === b.tableName)
+          return 0;
+
+        return a.tableName > b.tableName ? 1 : -1;
+      });
+      selectedTableName.value = tables.value[0]?.tableName ?? "";
+      selectedTableComment.value = tables.value[0]?.comment ?? "";
+    } else
+      Message.error("获取表失败");
+  } catch (error: unknown) {
+    if (!controller.signal.aborted)
+      Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+});
+
+watch([() => datasource.id, () => database.name, selectedTableName], async ([id, dbName, tableName], _previous, onCleanup) => {
+  fields.value = [];
+  if (!id || !tableName)
+    return;
+
+  const controller: AbortController = new AbortController();
+  onCleanup(() => controller.abort());
+
+  try {
+    const response = await requestResponse<ColumnMetadata[]>(`${datasourceApi.value}/${id}/table_all_column/${encodeURIComponent(tableName)}`, {
+      params: showDatabases.value ? { dbName } : undefined,
+      signal: controller.signal,
+    });
+
+    if (controller.signal.aborted)
+      return;
+
+    if (response.status) {
+      fields.value = response.data.map(item => ({
+        ...item,
+        isKey: item.isKey === true || item.isKey === "true",
+        defaultValue: item.default ?? item.defaultValue,
+        checked: false,
+      }));
+    } else
+      Message.error("获取字段列表失败");
+  } catch (error: unknown) {
+    if (!controller.signal.aborted)
+      Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+});
+
+function getSelected(): SelectedTable | null {
+  const checkedFields: CheckableDataBaseColumnMeta[] = fields.value.filter(item => item.checked);
+  const selected: SelectedTable = {
+    datasourceId: datasource.id,
+    datasourceName: selectedDatasource.value?.name ?? "",
+    tableName: selectedTableName.value,
+    comment: selectedTableComment.value,
+  };
+
+  if (!props.isSingleSelect) {
+    selected.fields = checkedFields;
+    return selected;
+  }
+
+  if (checkedFields.length > 1) {
+    Message.warning("请只选择一个字段");
+    return null;
+  }
+
+  selected.field = checkedFields[0];
+  return selected;
 }
+
+function selectAllField(): void {
+  fields.value.forEach(item => item.checked = true);
+}
+
+defineExpose({ getSelected });
 </script>
 
 <style lang="less" scoped>

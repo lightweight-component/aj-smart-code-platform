@@ -1,5 +1,7 @@
 <template>
-  <ConfigTable ref="configTable" class="form-factory">
+  <ConfigTable class="form-factory" v-model:name="name" :edit-index="editIndex" :fields="cfg.fields"
+    @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow"
+    @save-row="saveAddRow" @cancel-row="cancelAddRow" @select-fields="fieldsToCfg">
     <template v-slot:topbar>
       <a @click="jsonBased.isShowJsonBased = true">从JSON新建</a> | 视图：<a @click="view = 'form'"
         :class="{ selected: view == 'form' }">表单</a> | <a @click="view = 'model'"

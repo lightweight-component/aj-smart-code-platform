@@ -3,11 +3,11 @@
     <!-- 搜索表单 -->
     <Card :bordered="false" dis-hover class="common-search-panel" style="text-align:left">
       <span style="float:right;">
-        <Button type="primary" icon="ios-search" @click="$parent.getData()">查询</Button>
+        <Button type="primary" icon="ios-search" @click="getData">查询</Button>
         <Button style="margin-left:10px" @click="reset">重置</Button>
       </span>
       <Input suffix="ios-search" v-model="list.search.name" @on-enter="getData" clearable
-        :placeholder="'请输入' + widgetName_ + '名称'" />
+        :placeholder="'请输入' + widgetName + '名称'" />
     </Card>
 
     <div>
@@ -18,17 +18,17 @@
           </Tooltip>
 
           <slot name="toolbar"></slot>
-          <Button v-if="!!createRoute || !!$parent.onCreate" type="primary" icon="md-add" @click="onCreate">新建{{
-            widgetName_ }}</Button>
+          <Button v-if="createRoute || showCreate" type="primary" icon="md-add" @click="onCreate">新建{{ widgetName
+            }}</Button>
         </div>
 
-        <Table :columns="list.columns" :data="list.data" :loading="list.loading" height="500">
+        <Table :columns="columnsDef || []" :data="list.data" :loading="list.loading" height="500">
           <template #action="{ row, index }">
             <slot name="list_action" :item="row"></slot>
-            <a v-if="pickup" style="color:green;" @click="doPickup(row)">选择</a>
+            <a v-if="pickup" style="color:green;" @click.stop="$emit('on-select', row)">选择</a>
 
             <span v-if="!pickup">
-              <a style="color:green;" @click="onEdit(row.id)">编辑</a>
+              <a style="color:green;" @click.stop="onEdit(row.id)">编辑</a>
               <Divider type="vertical" />
               <Poptip confirm transfer title="是否要删除此行？" @on-ok="deleteInfo(row.id, index)">
                 <a style="color:red;">删除</a>
@@ -37,166 +37,117 @@
           </template>
         </Table>
 
-        <Page class="ivu-mt ivu-text-right" :total="list.total" :page-size="list.limit" :current="list.pageNo"
+        <Page class="ivu-mt ivu-text-right" :total="list.total" :page-size="list.pageSize" :current="list.pageNo"
           show-total show-sizer @on-change="onPageNoChange" @on-page-size-change="handleChangePageSize" />
       </Card>
     </div>
   </div>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
-import { requestResponse } from '../../api/http';
-import List from './common-ui';
+<script setup lang="ts">
+import { onMounted, reactive } from "vue";
+import { useRouter } from "vue-router";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
 
-export default defineComponent({
-  name: "FastViewTable",
-  props: {
-    widgetName: { type: String, required: false },
-    columnsDef: { type: Array, required: false },     // 列定义
-    apiUrl: { type: String, required: false },        // 接口地址
-    listApiUrl: { type: String, required: true },
-    createRoute: { type: String, required: false },   // 新建事件触发时候，进入的路由地址
-    editRoute: { type: String, required: false },     // 编辑事件触发时候，进入的路由地址
-    pickup: { type: Boolean, required: false },       // 编辑事件触发时候，进入的路由地址
-  },
-  data() {
-    return {
-      widgetName_: this.widgetName,
-      colDefId: 0,
-      list: {
-        columns: this.columnsDef || [],
-        data: [],
-        total: 0,
-        start: 0,
-        limit: 9,
-        pageNo: 1,
-        pageSize: 9,
-        loading: false,
-        search: {
-          name: ''
-        },
-      } as TableListConfig
-    };
-  },
-  mounted(): void {
-    this.getData();
-  },
-  methods: {
-    getData(): void {
-      this.list.loading = true;
-      // if (this.list.search.name)
-      //     params.where = `name LIKE '%${this.list.search.name}%'`;
-      requestResponse<{ list?: any[]; totalCount: number }>(this.listApiUrl, {
-        params: { pageNo: this.list.pageNo, pageSize: this.list.pageSize }
-      }).then(j => {
+defineOptions({ name: "FastViewTable" });
 
-        this.list.loading = false;
-
-        if (j.status) {
-          if (j.data.list) {
-            this.list.data = j.data.list;
-            this.list.total = j.data.totalCount as number;
-          } else {
-            console.log('list.data is null');
-          }
-
-        } else
-          this.$Message.warning(j.message || '获取列表失败');
-      }).catch((error: unknown) => {
-        this.$Message.error(error instanceof Error ? error.message : '获取列表失败');
-      }).finally(() => {
-        this.list.loading = false;
-      });
-    },
-    onPageNoChange(pageNo: number): void {
-      this.list.pageNo = pageNo;
-      this.getData();
-    },
-
-    /**
-     * 分页记录数
-     */
-    handleChangePageSize(pageSize: number): void {
-      this.list.limit = this.list.pageSize = pageSize;
-      this.getData();
-    },
-    reset(): void {
-      for (const i in this.search)
-        this.search[i] = "";
-
-      this.getData();
-    },
-
-    /**
-     * 新建
-     */
-    onCreate(): void {
-      if (this.createRoute)
-        this.$router.push({ path: this.createRoute }); // 进入详情页，采用相对路径
-      else {
-        // @ts-ignore
-        if (!this.$parent?.onCreate)
-          throw '请设置父组件的 onCreate 事件处理器';
-
-        // @ts-ignore
-        this.$parent?.onCreate();
-      }
-    },
-
-    /**
-     * 编辑
-     */
-    onEdit(id: number): void {
-      if (this.editRoute)
-        this.$router.push({ path: this.editRoute, query: { id } }); // 进入详情页，采用相对路径
-      else {
-        if (!this.$parent.onEdit)
-          throw '请设置父组件的 onEdit 事件处理器';
-
-        this.$parent.onEdit(id);
-      }
-    },
-
-    doPickup(data: any): void {
-      this.$emit("on-select", data);
-    },
-    async deleteInfo(id: number, index: number): Promise<void> {
-      this.list.loading = true;
-
-      try {
-        const resp = await requestResponse(`${this.apiUrl}/${id}`, { method: 'DELETE' });
-        List.afterDelete(() => {
-          this.list.data.splice(index, 1);
-          this.list.total--;
-        }).call(this, resp);
-      } catch (error: unknown) {
-        this.$Message.error(error instanceof Error ? error.message : '删除失败');
-      } finally {
-        this.list.loading = false;
-      }
-    },
-  },
-  watch: {
-    // listApiUrl(v: string): void {
-    //   // debugger
-    //   this.listApiUrl_ = v;
-    //   this.getData();
-    // },
-
-    /**
-     * 分页
-     */
-    current(v: number): void {
-      this.start = (v - 1) * this.list.limit;
-      this.getData();
-    },
-    'list.pageNo'(v: number): void {
-      this.list.start = (v - 1) * this.list.limit;
-      this.getData();
-    }
-  },
+const props = defineProps({
+  widgetName: String, // 按钮和查询框使用的名称
+  columnsDef: Array, // 表格列定义
+  apiUrl: String, // 删除记录的接口地址
+  listApiUrl: { type: String, required: true }, // 分页查询的接口地址
+  createRoute: String, // 配置时直接跳转到新建页
+  editRoute: String, // 配置时直接跳转到编辑页
+  showCreate: Boolean, // 是否显示由父组件处理的新建按钮
+  pickup: Boolean, // 是否启用记录选择模式
 });
+
+const emit = defineEmits<{
+  create: []; // 请求父组件新建记录
+  edit: [id: number]; // 请求父组件编辑记录
+  "on-select": [row: unknown]; // 将选中的记录传给父组件
+}>();
+
+const router: ReturnType<typeof useRouter> = useRouter();
+const list = reactive({
+  data: [] as unknown[],
+  total: 0,
+  pageNo: 1,
+  pageSize: 9,
+  loading: false,
+  search: { name: "" },
+});
+
+onMounted(getData);
+
+async function getData(): Promise<void> {
+  list.loading = true;
+
+  try {
+    const response = await requestResponse<{ list?: unknown[]; totalCount: number }>(props.listApiUrl, {
+      params: { pageNo: list.pageNo, pageSize: list.pageSize },
+    });
+
+    if (!response.status)
+      Message.warning(response.message || "获取列表失败");
+    else if (response.data.list) {
+      list.data = response.data.list;
+      list.total = response.data.totalCount;
+    }
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "获取列表失败");
+  } finally {
+    list.loading = false;
+  }
+}
+
+function onPageNoChange(pageNo: number): void {
+  list.pageNo = pageNo;
+  void getData();
+}
+
+function handleChangePageSize(pageSize: number): void {
+  list.pageSize = pageSize;
+  void getData();
+}
+
+function reset(): void {
+  list.search.name = "";
+  void getData();
+}
+
+function onCreate(): void {
+  if (props.createRoute)
+    void router.push({ path: props.createRoute });
+  else
+    emit("create");
+}
+
+function onEdit(id: number): void {
+  if (props.editRoute)
+    void router.push({ path: props.editRoute, query: { id } });
+  else
+    emit("edit", id);
+}
+
+async function deleteInfo(id: number, index: number): Promise<void> {
+  list.loading = true;
+
+  try {
+    const response = await requestResponse(`${props.apiUrl}/${id}`, { method: "DELETE" });
+    if (response.status) {
+      list.data.splice(index, 1);
+      list.total--;
+      Message.success("删除成功");
+    } else
+      Message.info("删除失败。" + response.message);
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "删除失败");
+  } finally {
+    list.loading = false;
+  }
+}
 </script>
 
 <style scoped>

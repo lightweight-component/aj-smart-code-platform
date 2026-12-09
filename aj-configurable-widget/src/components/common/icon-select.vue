@@ -52,7 +52,7 @@ watch(() => props.data, (name) => value.value = name);
 
 const filteredIcons = computed(() => {
   const query: string = iconName.value.trim().toLowerCase();
-  
+
   return query ? iconNames.filter((name) => name.includes(query)) : iconNames;
 });
 

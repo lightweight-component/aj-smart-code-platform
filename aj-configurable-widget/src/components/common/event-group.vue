@@ -41,9 +41,9 @@ interface EventButton {
 }
 
 const props = defineProps<{
-  name?: string;
-  type: string;
-  cfg: Record<string, unknown>;
+  name?: string; // 按钮组标题
+  type: string; // 按钮组在 cfg 中的键名
+  cfg: Record<string, unknown>; // 保存各按钮组及其事件的配置对象
 }>();
 
 const buttons = computed(() => {
@@ -51,16 +51,16 @@ const buttons = computed(() => {
 
   return Array.isArray(group) ? group as EventButton[] : [];
 });
-const isShowEditEvent = ref(false);
-const editingButton = shallowRef<EventButton>();
-const eventCode = ref("");
+const isShowEditEvent = ref(false); // 是否打开「编辑事件」弹窗
+const editingButton = shallowRef<EventButton>(); // 当前正在编辑事件的按钮
+const eventCode = ref(""); // 编辑器中尚未保存的 JavaScript 事件代码
 const extensions = [basicSetup, javascript()];
 const editorStyle = { border: "1px solid lightgray", margin: "1% 0 1% 20px", width: "93%" };
 
 function add(): void {
   const button = { text: "请输入文本" };
   const group = props.cfg[props.type];
-  
+
   if (Array.isArray(group))
     group.push(button);
   else

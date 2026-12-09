@@ -183,6 +183,7 @@ export default defineComponent({
       requestResponse<any>(getRealUrl(api) + "/" + this.entityId).then((j: ApiResponse<any>) => {
         if (j && j.status) {
           this.FromRenderer.data = j.data;
+
           if (this.status !== 0)
             this.status = 2;
         }

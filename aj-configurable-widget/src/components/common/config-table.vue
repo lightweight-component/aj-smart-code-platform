@@ -2,22 +2,18 @@
   <div class="config-table">
     <div :class="{ main: true, small: isShowLivePerview && !belowPerview, 'below-perview': belowPerview }">
       <span style="float:right">
-        <!--  <Button :disabled="isDisabled" class="rightMargin" icon="ios-exit-outline" @click="$parent.exportCmp">静态化组件</Button> -->
         <span>实时预览 </span>
         <i-Switch v-model="isShowLivePerview" class="rightMargin" />
-        <Button :disabled="isDisabled" class="rightMargin" icon="ios-eye" @click="$parent.perview">预览</Button>
-        <Button :disabled="isDisabled" icon="ios-create-outline" type="primary"
-          @click="$parent.saveOrUpdate">保存</Button>
+        <Button :disabled="isDisabled" class="rightMargin" icon="ios-eye" @click="$emit('preview')">预览</Button>
+        <Button :disabled="isDisabled" icon="ios-create-outline" type="primary" @click="$emit('save')">保存</Button>
       </span>
 
       <Button class="rightMargin" icon="md-list" @click="openFieldsSelect" title="根据数据库各个字段导入列表的元数据">选择数据库</Button>
-      <!--    <span style="color:gray;font-size:8pt;">或</span>&nbsp;
-      <Button class="rightMargin" icon="md-git-network" @click="$parent.isShowApiSelect = true" title="根据 API 接口返回的 JSON 导入列表的元数据并数据绑定">选择接口</Button> -->
 
-      <Button class="rightMargin" :disabled="$parent.editIndex != -1" icon="md-add"
-        @click="$parent.addRow">新增字段</Button>
+      <Button class="rightMargin" :disabled="editIndex !== -1" icon="md-add" @click="$emit('add-row')">新增字段</Button>
       <Button class="rightMargin" @click="isShowMoreConfig = true">选项配置</Button>
-      说明：<Input type="text" placeholder="请输入说明，必填" style="width:260px" class="rightMargin" v-model="$parent.name" />
+      说明：<Input type="text" placeholder="请输入说明，必填" style="width:260px" class="rightMargin" :model-value="name"
+        @update:model-value="$emit('update:name', $event)" />
       <slot name="topbar" />
       <a @click="$router.back();">返回</a>
 
@@ -31,23 +27,22 @@
             <slot name="table-header" />
           </li>
         </header>
-        <VueDraggable class="content-panel" tag="section" handle=".handleSort" v-model="fields" chosen-class="chosen"
-          :force-fallback="true" group="people" :animation="1000">
+        <VueDraggable class="content-panel" tag="section" handle=".handleSort" :model-value="fields"
+          @update:model-value="$emit('update:fields', $event)" chosen-class="chosen" :force-fallback="true"
+          group="people" :animation="1000">
           <li v-for="(element, index) in fields" :key="fieldKey(element)">
             <div class="action">
-              <div v-if="$parent.editIndex === index">
-                <a @click="$parent.saveAddRow">添加</a>
+              <div v-if="editIndex === index">
+                <a @click="$emit('save-row')">添加</a>
                 <Divider type="vertical" />
-                <a @click="cancelAddRow" style="color:green;">取消</a>
+                <a @click="$emit('cancel-row')" style="color:green;">取消</a>
               </div>
               <div v-else>
-                <!--  <a @click="$parent.moreAttrib(item, index)" title="进入详细的属性（attribute）配置">更多</a> -->
-                <a @click="isShowMoreAttrib = true; currentRow = element;" title="进入详细的属性（attribute）配置">更多</a>
+                <a @click="currentRow = element; isShowMoreAttrib = true;" title="进入详细的属性（attribute）配置">更多</a>
                 <Divider type="vertical" />
-                <a @click="moreAttrib(row, index)" class="handleSort" style="cursor: move;color:green"
-                  title="点击鼠标不放拖动以排序">排序</a>
+                <a class="handleSort" style="cursor: move;color:green" title="点击鼠标不放拖动以排序">排序</a>
                 <Divider type="vertical" />
-                <Poptip confirm transfer title="是否要删除此行？" @on-ok="fields.splice(index, 1);">
+                <Poptip confirm transfer title="是否要删除此行？" @on-ok="removeField(index)">
                   <a style="color:red;">删除</a>
                 </Poptip>
               </div>
@@ -67,13 +62,8 @@
 
     <slot />
 
-    <Modal v-model="isShowFieldsSelect" title="选择数据库字段" width="1000"
-      @on-ok="$parent.fieldsToCfg($refs.DataModelSelector.getSelected())">
+    <Modal v-model="isShowFieldsSelect" title="选择数据库字段" width="1000" @on-ok="selectFields">
       <DataModelSelector v-if="hasOpenedFieldsSelect" ref="DataModelSelector" :api-root="apiRoot" />
-    </Modal>
-
-    <Modal v-model="isShowApiSelect" title="选择 API 接口" width="500">
-      <!-- <ApiSelector ref="ApiSelector" :api-root="$parent.apiRoot" /> -->
     </Modal>
 
     <Modal v-model="isShowMoreConfig" title="选项配置" cancel-text="" width="600">
@@ -81,71 +71,78 @@
     </Modal>
 
     <Modal v-model="isShowMoreAttrib" title="更多属性" cancel-text="" width="550">
-      <slot name="more-attrib" :row="currentRow" />
+      <slot v-if="currentRow" name="more-attrib" :row="currentRow" />
     </Modal>
   </div>
 </template>
 
 <script lang="ts">
+export type ConfigField = { isShow: boolean };
+
+export interface ConfigTableProps {
+  belowPerview?: boolean; // 是否将实时预览放在配置表下方
+  name?: string; // 配置说明，对应 v-model:name
+  editIndex?: number; // 正在新增的字段下标，-1 表示没有待确认的字段
+  fields: ConfigField[]; // 父组件传入的字段配置列表
+}
+</script>
+
+<script setup lang="ts">
+import { computed, ref, useTemplateRef, type ComputedRef, type Ref } from "vue";
 import { VueDraggable } from "vue-draggable-plus";
 import { runtimeConfig } from "../../config/runtime";
 import DataModelSelector from "./data-model-selector.vue";
 
-const fieldKeys: WeakKey = new WeakMap();
+const props: Readonly<Required<ConfigTableProps>> = withDefaults(defineProps<ConfigTableProps>(), {
+  belowPerview: false, // 默认将实时预览放在配置表右侧
+  name: "", // 配置说明默认为空
+  editIndex: -1, // 默认没有待确认的新增字段
+});
+
+const emit = defineEmits<{
+  "update:name": [name: string]; // 更新配置说明
+  "update:fields": [fields: ConfigField[]]; // 排序或删除后传回字段列表
+  "select-fields": [selected: SelectedTable | null]; // 确认所选的数据库表及字段
+  "add-row": []; // 请求新增字段
+  "save-row": []; // 确认新增的字段
+  "cancel-row": []; // 取消新增字段
+  preview: []; // 请求预览当前配置
+  save: []; // 请求保存当前配置
+}>();
+
+const apiRoot: string = runtimeConfig.adminApiRoot;
+const isShowLivePerview: Ref<boolean> = ref(false); // 是否显示实时预览
+const isShowMoreConfig: Ref<boolean> = ref(false); // 是否打开「选项配置」弹窗
+const isShowMoreAttrib: Ref<boolean> = ref(false); // 是否打开「更多属性」弹窗
+const isShowFieldsSelect: Ref<boolean> = ref(false); // 是否打开数据库字段选择弹窗
+const hasOpenedFieldsSelect: Ref<boolean> = ref(false); // 是否已打开过字段选择弹窗，用于延迟挂载选择器
+const currentRow: Ref<ConfigField | null> = ref(null); // 当前选中要查看更多属性的字段
+const selector = useTemplateRef<InstanceType<typeof DataModelSelector>>("DataModelSelector"); // 数据库字段选择器实例的模板引用
+const isDisabled: ComputedRef<boolean> = computed(() => props.fields.length === 0);
+
+const fieldKeys: WeakMap<ConfigField, number> = new WeakMap();
 let nextFieldKey: number = 0;
 
-export default {
-  components: { VueDraggable, DataModelSelector },
-  props: {
-    columns: Array,
-    belowPerview: Boolean,
-  },
-  data() {
-    return {
-      apiRoot: runtimeConfig.adminApiRoot,
-      isShowLivePerview: false,
-      isShowMoreConfig: false,
-      isShowMoreAttrib: false, // 是否显示更多的配置（某个属性的）
-      isShowFieldsSelect: false,
-      hasOpenedFieldsSelect: false,
-      isShowApiSelect: false,
-      currentRow: {},
-      fields: [],
-    };
-  },
-  computed: {
-    isDisabled() {
-      return this.$parent.cfg.fields && !this.$parent.cfg.fields.length;
-    },
-  },
-  methods: {
-    openFieldsSelect() {
-      this.hasOpenedFieldsSelect = true;
-      this.isShowFieldsSelect = true;
-    },
-    fieldKey(field) {
-      if (!fieldKeys.has(field))
-        fieldKeys.set(field, nextFieldKey++);
+function openFieldsSelect(): void {
+  hasOpenedFieldsSelect.value = true;
+  isShowFieldsSelect.value = true;
+}
 
-      return fieldKeys.get(field);
-    },
-    /**
-     * 取消新增
-     */
-    cancelAddRow() {
-      this.$parent.editIndex = -1;
-      this.$parent.cfg.fields.pop();
-    },
-  },
-  watch: {
-    fields: {
-      handler(newValue) {
-        this.$parent.syncData && this.$parent.syncData(newValue);
-      },
-      deep: true,
-    },
-  },
-};
+function fieldKey(field: ConfigField): number {
+  const key: number = fieldKeys.get(field) ?? nextFieldKey++;
+  fieldKeys.set(field, key);
+
+  return key;
+}
+
+function removeField(index: number): void {
+  emit("update:fields", props.fields.filter((_, fieldIndex) => fieldIndex !== index));
+}
+
+function selectFields(): void {
+  if (selector.value)
+    emit("select-fields", selector.value.getSelected());
+}
 </script>
 
 <style lang="less">

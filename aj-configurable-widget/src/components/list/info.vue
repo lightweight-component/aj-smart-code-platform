@@ -1,5 +1,7 @@
 <template>
-  <ConfigTable ref="configTable" class="list-factory" below-perview>
+  <ConfigTable class="list-factory" below-perview v-model:name="name" :edit-index="editIndex" :fields="cfg.fields"
+    @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow"
+    @save-row="saveAddRow" @cancel-row="cancelAddRow" @select-fields="fieldsToCfg">
     <template v-slot:table-header>
       <div class="input-width">渲染器</div>
       <div class="align">对齐方式</div>
@@ -134,7 +136,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent, ref } from 'vue';
+import { defineComponent } from 'vue';
 import { runtimeConfig } from '../../config/runtime';
 import { cellRender } from './list-loader.vue';
 import ListRenderer from './list-factory-renderer.vue';
@@ -149,10 +151,6 @@ import FastiViewTable from "../common/FastiViewTable.vue";
  * 内页
  */
 export default defineComponent({
-  setup() {
-    const configTable = ref();
-    return { configTable };
-  },
   components: { ListRenderer, ConfigTable, MoreAttrib, FastiViewTable, ListLoader, FormLoader },
   mixins: [InfoMixins],
   data() {
@@ -229,9 +227,7 @@ export default defineComponent({
      * 获取单个数据
      */
     getData(): void {
-      this.getDataBase((r: any) => {
-        this.configTable.fields = this.cfg.fields;
-      });
+      this.getDataBase();
     },
     /**
      * 新增
@@ -250,14 +246,14 @@ export default defineComponent({
     emptyData(): void {
       this.name = '';
       this.cfg = { dataBinding: { url: '' }, page: 1, fields: [] };
-      this.configTable.fields = this.cfg.fields;
       this.selectedTable = {} as SelectedTable;
     },
     /**
      * 数据库字段转换为表格列配置
      */
-    fieldsToCfg(selected: SelectedTable): void {
-      this.selectedTable = selected;
+    fieldsToCfg(selected: SelectedTable | null): void {
+      if (selected)
+        this.selectedTable = selected;
       const listCfg: ListFactory_ListConfig_New = this.cfg;
 
       if (selected && selected.fields && selected.fields.length) {
@@ -268,7 +264,6 @@ export default defineComponent({
           this.datasourceName = selected.datasourceName;
 
         selected.fields.forEach((item: CheckableDataBaseColumnMeta) => fields2Cfg(item, listCfg.fields));
-        this.configTable.fields = listCfg.fields;
 
         if (selected.comment)
           this.name = selected.comment;
@@ -322,10 +317,6 @@ export default defineComponent({
       cfg.bindingFormName = name;
 
       this.$forceUpdate();
-    },
-    syncData(newValue: any): void {
-      if (newValue)
-        this.cfg.fields = newValue;
     }
   }
 });

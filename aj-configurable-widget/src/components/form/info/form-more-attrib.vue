@@ -4,13 +4,15 @@
       <Col span="12">
       <FormItem label="是否禁用">
         <i-Switch v-model="extAttribs.disabled" />
-        &nbsp;<Tooltip content="disabled 设置输入框为禁用状态" placement="right"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        &nbsp;<Tooltip content="disabled 设置输入框为禁用状态" placement="right"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
       <Col span="12">
       <FormItem label="是否只读">
         <i-Switch v-model="extAttribs.isReadonly" />
-        &nbsp;<Tooltip content="readonly 设置输入框为只读" placement="right"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        &nbsp;<Tooltip content="readonly 设置输入框为只读" placement="right"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
     </Row>
@@ -32,14 +34,16 @@
       <Col span="12">
       <FormItem label="清空按钮">
         <i-Switch v-model="extAttribs.clearable" />
-        &nbsp;<Tooltip content="clearable 是否显示清空按钮" placement="right"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        &nbsp;<Tooltip content="clearable 是否显示清空按钮" placement="right"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
 
       <Col span="12">
       <FormItem label="显示边框">
         <i-Switch v-model="extAttribs.border" />
-        &nbsp;<Tooltip content="border 是否显示边框" placement="right"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        &nbsp;<Tooltip content="border 是否显示边框" placement="right"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
     </Row>
@@ -60,7 +64,8 @@
     <!-- 密码输入框 -->
     <FormItem v-if="row.uiType == 18" label="允许显示/隐藏密码">
       <Switch v-model="extAttribs.password" />
-      &nbsp;<Tooltip content="开启属性 password 可以切换显示隐藏密码" placement="right"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+      &nbsp;<Tooltip content="开启属性 password 可以切换显示隐藏密码" placement="right"><i
+          class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
     </FormItem>
 
     <!-- 多行文本 -->
@@ -91,7 +96,8 @@
       <Col span="12">
       <FormItem label="数据字典父 id">
         <Input type="text" v-model="extAttribs.dataDictId" style="width: 80px;" />&nbsp;
-        <Tooltip content="指定展示哪些数据字典，若不指定则展示全部" placement="right" :transfer="true"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        <Tooltip content="指定展示哪些数据字典，若不指定则展示全部" placement="right" :transfer="true"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
       <Col span="12">
@@ -106,7 +112,8 @@
       <Col span="24">
       <FormItem label="上传地址">
         <Input type="text" placeholder="文件上传地址，必填" v-model="extAttribs.uploadUrl" style="width: 90%" />&nbsp;
-        <Tooltip content="文件上传地址，必填" placement="right" :transfer="true"><i class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
+        <Tooltip content="文件上传地址，必填" placement="right" :transfer="true"><i
+            class="ivu-icon ivu-icon-ios-help-circle-outline"></i></Tooltip>
       </FormItem>
       </Col>
 
@@ -151,6 +158,7 @@ export default {
      */
     isInput(): boolean {
       let row = this.row;
+
       return (
         row.uiType == 1 ||
         row.uiType == 18 ||

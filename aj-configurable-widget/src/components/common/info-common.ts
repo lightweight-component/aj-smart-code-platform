@@ -17,6 +17,13 @@ type Common = {
     switchConfig: (id: unknown, loadTemplate?: boolean) => void
 };
 
+type FieldEditor = {
+    cfg: { fields: Record<string, unknown>[] },
+    editIndex: number,
+    $el: HTMLElement,
+    $Message: { error(message: string): void }
+};
+
 export default {
     props: {
         apiRoot: { type: String, required: false },  // 接口前缀 API 选择器需要这个属性,
@@ -66,7 +73,7 @@ export default {
         /**
          * 获取单个数据
          */
-        getDataBase(cb: Function): void {
+        getDataBase(cb?: Function): void {
             const configId = this.id || this.initialConfigId;
             const version = this.configVersion;
             requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${configId}`).then((j: ApiResponse<any>) => {
@@ -131,26 +138,41 @@ export default {
         /**
          * 新增
          */
-        addRow_(this: Common, row: any): void {
-            this.$refs.configTable.fields.push(row);
-            this.editIndex = this.$refs.configTable.fields.length - 1;
-            let container = this.$el.querySelector('.content-panel');
-            setTimeout(() => container.scrollTop = container.scrollHeight, 200); // 滚动到底部
+        addRow_(this: FieldEditor, row: Record<string, unknown>): void {
+            this.cfg.fields.push(row);
+            this.editIndex = this.cfg.fields.length - 1;
+            const container = this.$el.querySelector('.content-panel');
+            if (container)
+                setTimeout(() => container.scrollTop = container.scrollHeight, 200); // 滚动到底部
         },
 
         /**
          * 保存新增
          */
-        saveAddRow_(s1: string, s2: string): void {
-            let fields: [] = this.$refs.configTable.fields;
-            let lastRow: any = fields[fields.length - 1];
+        saveAddRow_(this: FieldEditor, s1: string, s2: string): void {
+            const row = this.cfg.fields[this.editIndex];
 
-            if (!lastRow[s1] || !lastRow[s2]) {
+            if (!row?.[s1] || !row[s2]) {
                 this.$Message.error('请填写完整内容');
                 return;
             }
 
             this.editIndex = -1;
+        },
+
+        cancelAddRow(this: FieldEditor): void {
+            if (this.editIndex === -1)
+                return;
+
+            this.cfg.fields.splice(this.editIndex, 1);
+            this.editIndex = -1;
+        },
+
+        syncData(this: FieldEditor, fields: FieldEditor["cfg"]["fields"]): void {
+            if (this.editIndex !== -1)
+                this.editIndex = fields.indexOf(this.cfg.fields[this.editIndex]);
+
+            this.cfg.fields = fields;
         },
 
         /**

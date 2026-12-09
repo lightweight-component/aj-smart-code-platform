@@ -92,7 +92,6 @@ export default {
         this.cfg.fields.forEach((field: FormFactory_ItemConfig) => {
           field.ext_attribs ??= {};
         });
-        this.$refs.configTable.fields = this.cfg.fields;
 
         if (this.cfg.jsonBased && this.cfg.jsonBased.isJsonBased) this.view = "form";
       });
@@ -117,20 +116,18 @@ export default {
     emptyData(): void {
       this.name = "";
       this.cfg = newFormConfig();
-      this.$refs.configTable.fields = this.cfg.fields;
       this.view = "form";
     },
 
     /**
      * 数据库字段转换为表单配置
      */
-    fieldsToCfg(selected: SelectedTable): void {
+    fieldsToCfg(selected: SelectedTable | null): void {
       console.log(selected);
 
       if (selected && selected.fields && selected.fields.length) {
         this.cfg.fields = [];
         selected.fields.forEach((item: CheckableDataBaseColumnMeta) => toCfg(item, this.cfg.fields));
-        this.$refs.configTable.fields = this.cfg.fields;
 
         if (selected.comment) 
             this.name = selected.comment;
@@ -179,9 +176,6 @@ export default {
 
       this.cfg.jsonBased.isJsonBased = true;
       this.view = "form";
-    },
-    syncData(newValue: any): void {
-      if (newValue) this.cfg.fields = newValue;
     },
   },
 };
