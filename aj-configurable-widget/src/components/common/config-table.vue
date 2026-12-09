@@ -6,14 +6,16 @@
         <span>实时预览 </span>
         <i-Switch v-model="isShowLivePerview" class="rightMargin" />
         <Button :disabled="isDisabled" class="rightMargin" icon="ios-eye" @click="$parent.perview">预览</Button>
-        <Button :disabled="isDisabled" icon="ios-create-outline" type="primary" @click="$parent.saveOrUpdate">保存</Button>
+        <Button :disabled="isDisabled" icon="ios-create-outline" type="primary"
+          @click="$parent.saveOrUpdate">保存</Button>
       </span>
 
       <Button class="rightMargin" icon="md-list" @click="openFieldsSelect" title="根据数据库各个字段导入列表的元数据">选择数据库</Button>
       <!--    <span style="color:gray;font-size:8pt;">或</span>&nbsp;
       <Button class="rightMargin" icon="md-git-network" @click="$parent.isShowApiSelect = true" title="根据 API 接口返回的 JSON 导入列表的元数据并数据绑定">选择接口</Button> -->
 
-      <Button class="rightMargin" :disabled="$parent.editIndex != -1" icon="md-add" @click="$parent.addRow">新增字段</Button>
+      <Button class="rightMargin" :disabled="$parent.editIndex != -1" icon="md-add"
+        @click="$parent.addRow">新增字段</Button>
       <Button class="rightMargin" @click="isShowMoreConfig = true">选项配置</Button>
       说明：<Input type="text" placeholder="请输入说明，必填" style="width:260px" class="rightMargin" v-model="$parent.name" />
       <slot name="topbar" />
@@ -29,8 +31,8 @@
             <slot name="table-header" />
           </li>
         </header>
-        <VueDraggable class="content-panel" tag="section" handle=".handleSort" v-model="fields" chosen-class="chosen" :force-fallback="true" group="people"
-          :animation="1000">
+        <VueDraggable class="content-panel" tag="section" handle=".handleSort" v-model="fields" chosen-class="chosen"
+          :force-fallback="true" group="people" :animation="1000">
           <li v-for="(element, index) in fields" :key="fieldKey(element)">
             <div class="action">
               <div v-if="$parent.editIndex === index">
@@ -42,7 +44,8 @@
                 <!--  <a @click="$parent.moreAttrib(item, index)" title="进入详细的属性（attribute）配置">更多</a> -->
                 <a @click="isShowMoreAttrib = true; currentRow = element;" title="进入详细的属性（attribute）配置">更多</a>
                 <Divider type="vertical" />
-                <a @click="moreAttrib(row, index)" class="handleSort" style="cursor: move;color:green" title="点击鼠标不放拖动以排序">排序</a>
+                <a @click="moreAttrib(row, index)" class="handleSort" style="cursor: move;color:green"
+                  title="点击鼠标不放拖动以排序">排序</a>
                 <Divider type="vertical" />
                 <Poptip confirm transfer title="是否要删除此行？" @on-ok="fields.splice(index, 1);">
                   <a style="color:red;">删除</a>
@@ -64,7 +67,8 @@
 
     <slot />
 
-    <Modal v-model="isShowFieldsSelect" title="选择数据库字段" width="1000" @on-ok="$parent.fieldsToCfg($refs.DataModelSelector.getSelected())">
+    <Modal v-model="isShowFieldsSelect" title="选择数据库字段" width="1000"
+      @on-ok="$parent.fieldsToCfg($refs.DataModelSelector.getSelected())">
       <DataModelSelector v-if="hasOpenedFieldsSelect" ref="DataModelSelector" :api-root="apiRoot" />
     </Modal>
 
@@ -82,13 +86,13 @@
   </div>
 </template>
 
-<script>
+<script lang="ts">
 import { VueDraggable } from "vue-draggable-plus";
 import { runtimeConfig } from "../../config/runtime";
 import DataModelSelector from "./data-model-selector.vue";
 
-const fieldKeys = new WeakMap();
-let nextFieldKey = 0;
+const fieldKeys: WeakKey = new WeakMap();
+let nextFieldKey: number = 0;
 
 export default {
   components: { VueDraggable, DataModelSelector },

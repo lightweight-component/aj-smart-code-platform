@@ -2,21 +2,9 @@
   <!-- 详细配置 -->
   <Tabs style="min-height:600px" :animated="false">
     <TabPane label="表单配置">
-      <Form :label-width="120" label-colon>
+      <Form :label-width="120">
         <FormItem label="记录 id">{{ id }}</FormItem>
-        <Row>
-          <Col span="12">
-          <FormItem label="数据源">
-            <!-- {{cfg.dataBinding.datasourceName}}#{{cfg.dataBinding.datasourceId}} -->
-          </FormItem>
-          </Col>
-          <Col span="12">
-          <FormItem label="绑定表名">
-            <!--  {{cfg.dataBinding.tableName}} -->
-          </FormItem>
-          </Col>
-          <FormItem label="Label 宽度"><Input type="number" v-model="cfg.labelWidth" :number="true" /></FormItem>
-        </Row>
+        <FormItem label="Label 宽度"><Input type="number" v-model="cfg.labelWidth" :number="true" style="width:150px" /></FormItem>
       </Form>
     </TabPane>
 

@@ -8,8 +8,7 @@ import FastiViewTable from "../../common/FastiViewTable.vue";
 
 function newFormConfig() {
   return {
-    labelWidth: 80,
-    dataBinding: { httpMethod: "GET", url: "", beforeRequest: "", baseParams: "" },
+    labelWidth: 110,
     updateApi: { httpMethod: "POST", url: "", beforeRequest: "", baseParams: "" },
     jsonBased: { isJsonBased: false, key: "FOO" },
     isShowBtns: true,
@@ -130,9 +129,6 @@ export default {
 
       if (selected && selected.fields && selected.fields.length) {
         this.cfg.fields = [];
-        this.tableName = selected.tableName;
-        this.datasourceId = selected.datasourceId;
-        this.datasourceName = selected.datasourceName;
         selected.fields.forEach((item: CheckableDataBaseColumnMeta) => toCfg(item, this.cfg.fields));
         this.$refs.configTable.fields = this.cfg.fields;
 

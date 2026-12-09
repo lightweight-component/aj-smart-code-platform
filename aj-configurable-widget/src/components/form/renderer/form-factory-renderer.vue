@@ -59,7 +59,7 @@ export default {
 
         const rows = children.map(columns => h(Row, null, { default: () => columns }));
 
-        return h(Form, { ref: 'formDynamic', model: this.data, 'label-width': this.cfg.labelWidth || 80, 'label-colon': this.status === 0 }, { default: () => rows });
+        return h(Form, { ref: 'formDynamic', model: this.data, 'label-width': this.cfg.labelWidth || 110 }, { default: () => rows });
     },
 
     methods: {

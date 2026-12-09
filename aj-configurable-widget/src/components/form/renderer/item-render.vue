@@ -1,5 +1,5 @@
 <template>
-  <FormItem :label="item.label" :prop="item.name" :rules="requiredRule">
+  <FormItem :label="item.label" :prop="item.name" :rules="validationRules">
     <!--      <Row>
         <Col span="18"> -->
     <!-- 查看模式（只读） -->
@@ -106,8 +106,8 @@ import FileUpload from '../widgets/file-upload.vue';
 
 type CandidateRow = Record<string, unknown>;
 
-export interface RequiredRule {
-  required: true;
+export interface FieldValidationRule {
+  required?: true;
   message: string;
   validator: (rule: unknown, value: unknown) => boolean;
 }
@@ -126,23 +126,40 @@ export default defineComponent({
     }
   },
   computed: {
-    requiredRule(): RequiredRule[] {
-      if (this.status === 0 || this.item.isNull !== true)
+    validationRules(): FieldValidationRule[] {
+      if (this.status === 0)
         return [];
 
-      return [{
-        required: true,
-        message: `${this.item.label || this.item.name}为必填项`,
-        validator(_rule: unknown, value: unknown): boolean {
-          if (typeof value === 'string')
-            return value.trim().length > 0;
+      const rules: FieldValidationRule[] = [];
+      const label: string = this.item.label || this.item.name;
 
-          if (Array.isArray(value))
-            return value.length > 0;
+      if (this.item.isNull === true) {
+        rules.push({
+          required: true,
+          message: `${label}为必填项`,
+          validator(_rule: unknown, value: unknown): boolean {
+            if (typeof value === 'string')
+              return value.trim().length > 0;
 
-          return value != null;
-        }
-      }];
+            if (Array.isArray(value))
+              return value.length > 0;
+
+            return value != null;
+          }
+        });
+      }
+
+      const maxLength: number = Number(this.item.dataWidth ?? this.item.length);
+      if (Number.isSafeInteger(maxLength) && maxLength > 0) {
+        rules.push({
+          message: `${label}不能超过 ${maxLength} 个字符`,
+          validator(_rule: unknown, value: unknown): boolean {
+            return typeof value !== 'string' || Array.from(value).length <= maxLength;
+          }
+        });
+      }
+
+      return rules;
     },
     candidateOptions(): CandidateOption[] {
       const ext = this.item.ext_attribs;

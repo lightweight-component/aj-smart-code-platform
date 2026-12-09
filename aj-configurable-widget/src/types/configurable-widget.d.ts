@@ -9,11 +9,6 @@ declare type FormFactory_Config = {
   labelWidth: number;
 
   /**
-   * 数据绑定配置（读取）
-   */
-  dataBinding: DataBinding;
-
-  /**
    * 数据绑定配置（创建）
    */
   createApi?: DataBinding;
