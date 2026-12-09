@@ -21,6 +21,11 @@
       <!-- <HtmlEditor v-if="item.uiType == 8" :v-model="data[item.name]" @on-change="data[item.name] = $event" :is-ionicons="true" style="height:360px;"></HtmlEditor> -->
 
       <Input v-if="item.uiType == 11" type="number" v-model="data[item.name]" :placeholder="item.comment" />
+      <RmbPriceInput v-if="item.uiType == 23" :model-value="priceValue" :placeholder="item.comment"
+        :readonly="item.ext_attribs?.isReadonly" :disabled="item.ext_attribs?.disabled"
+        :input-in-cents="item.ext_attribs?.inputInCents" :show-yuan="item.ext_attribs?.showYuan"
+        :integer-only="item.ext_attribs?.integerOnly"
+        @update:model-value="handleModelUpdate($event, item.name)" />
       <Input v-if="item.uiType == 18" type="password" v-model="data[item.name]" :placeholder="item.comment" />
       <Input v-if="item.uiType == 12" type="email" v-model="data[item.name]" :placeholder="item.comment" />
 
@@ -102,6 +107,7 @@ import { Message } from "view-ui-plus";
 import { requestResponse } from "../../../api/http";
 import { runtimeConfig } from "../../../config/runtime";
 import type { CandidateOption } from "../../../types/candidate-data";
+import RmbPriceInput from "../../component/rmb-price-input.vue";
 import { formatDate } from "../../common/utils";
 import FileUpload from "../widgets/file-upload.vue";
 
@@ -127,6 +133,10 @@ const props = defineProps({
 
 const dataDictData: Ref<Array<Record<string, unknown> & { name: string }>> = ref([]); // 树形数据字典
 const remoteCandidateOptions: Ref<CandidateOption[]> = ref([]); // 接口返回的候选项
+const priceValue: ComputedRef<string> = computed(() => {
+  const value: unknown = props.data[props.item.name];
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+});
 
 const validationRules: ComputedRef<FieldValidationRule[]> = computed(() => {
   if (props.status === 0)

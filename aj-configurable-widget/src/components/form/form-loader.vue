@@ -1,5 +1,5 @@
 <template>
-  <FromRenderer ref="FromRenderer" :cfg="cfg" :status="status" />
+  <FromRenderer ref="renderer" :cfg="cfg" :status="status" />
   <div class="btns" v-if="isShowBtns">
     <span v-if="isShowInfoBtn">
       <Input style="width:50px" v-model="entityId" /> <Button style="width:90px" @click="loadInfo">加载</Button>
@@ -30,7 +30,7 @@ const props = defineProps({
 const instance = getCurrentInstance()?.proxy; // 返回时优先关闭所在的弹窗
 const route: ReturnType<typeof useRoute> = useRoute();
 const router: ReturnType<typeof useRouter> = useRouter();
-const renderer = useTemplateRef<{ data: Record<string, unknown>; validate(): Promise<boolean> }>("FromRenderer");
+const renderer = useTemplateRef<{ data: Record<string, unknown>; validate(): Promise<boolean> }>("renderer");
 const formId: Ref<number> = ref(props.id || 0); // 当前表单配置 ID
 const entityId: Ref<number | string> = ref(0); // 当前记录 ID，调试输入框可传入文本
 const cfg: Ref<Partial<FormFactory_Config> & { infoApi?: string }> = ref({ fields: [] }); // 当前表单定义
@@ -89,21 +89,25 @@ function update(): Promise<void> {
 
 async function save(method: "POST" | "PUT"): Promise<void> {
   const api: string | undefined = cfg.value.infoApi;
+
   if (!api) {
     console.error("API doesn't exist");
     return;
   }
 
   const form = renderer.value;
+
   if (!form || !await form.validate())
     return;
 
   const body: Record<string, unknown> = getSaveData();
+
   if (method === "POST")
     delete body.id;
 
   try {
     const response = await requestResponse(getRealUrl(api), { method, body });
+
     if (!response.status) {
       Message.error(response.message || "失败，原因未知！");
       return;
@@ -121,6 +125,7 @@ async function save(method: "POST" | "PUT"): Promise<void> {
 
 function getSaveData(): Record<string, unknown> {
   const data: Record<string, unknown> = { ...renderer.value?.data };
+
   for (const [key, value] of Object.entries(data)) {
     if (value instanceof Date)
       data[key] = formatDate.call(value);
@@ -138,13 +143,16 @@ function getSaveData(): Record<string, unknown> {
 
 async function loadInfo(): Promise<void> {
   const api: string | undefined = cfg.value.infoApi;
+
   if (!api) {
     console.error("API doesn't exist");
+    
     return;
   }
 
   try {
     const response = await requestResponse<Record<string, unknown>>(`${getRealUrl(api)}/${entityId.value}`);
+
     if (response.status && renderer.value) {
       renderer.value.data = response.data;
 

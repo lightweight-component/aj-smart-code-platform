@@ -8,7 +8,7 @@
       </label>
 
       <!-- <div :class="{'box':true, 'disabled': row2.isCode}"> row 问题：第一次有效，之后无效了 -->
-      <div :class="{ box: true }">
+      <div ref="mappingBox" :class="{ box: true }">
         <ul>
           <li>
             <div class="id"><b>值</b></div>
@@ -24,7 +24,7 @@
               <!--  <div>
               <input type="checkbox" v-model="item.checked" />
             </div> -->
-              <div><a title="删除数据" @click="del(index as number)">⨯</a></div>
+              <div><a title="删除数据" @click="del(index)">⨯</a></div>
             </div>
           </li>
         </ul>
@@ -45,46 +45,28 @@
   </Form>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
+<script setup lang="ts">
+import { nextTick, useTemplateRef, type PropType } from "vue";
+import type { TableColumn } from "../../types/list-widget";
 
-export default defineComponent({
-  // components: { input },
-  props: {
-    row: {
-      type: Object,
-      default() {
-        return {};
-      },
-    },
-  },
-  data() {
-    return { row2: this.row };
-  },
-  methods: {
-    isCode(): boolean {
-      return this.row.isCode;
-    },
-    add(): void {
-      if (!this.row.customRenderKV)
-        this.row.customRenderKV = [];
-
-      this.row.customRenderKV.push({ value: "", name: "" });
-      this.$forceUpdate();
-
-      setTimeout(() => { // 输入框获取焦点
-        let arr: any[] = this.$el.querySelectorAll(".id input");
-        arr[arr.length - 1].focus();
-      }, 500);
-    },
-    /**
-     * 删除
-     */
-    del(index: number): void {
-      this.row.customRenderKV.splice(index, 1);
-    },
-  },
+const props = defineProps({
+  row: { type: Object as PropType<Partial<TableColumn>>, default: () => ({}) }, // 当前正在编辑的列配置
 });
+
+const mappingBox = useTemplateRef<HTMLDivElement>("mappingBox"); // 新增键值对后用于聚焦输入框
+
+async function add(): Promise<void> {
+  props.row.customRenderKV ??= [];
+  props.row.customRenderKV.push({ value: "", name: "" });
+
+  await nextTick();
+  const inputs = mappingBox.value?.querySelectorAll<HTMLInputElement>(".id input");
+  inputs?.[inputs.length - 1]?.focus();
+}
+
+function del(index: number): void {
+  props.row.customRenderKV?.splice(index, 1);
+}
 </script>
 
 <style lang="less" scoped>

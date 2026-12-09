@@ -14,7 +14,7 @@
         <FormItem label="获取记录接口">
           <Input v-model="cfg.infoApi" />
           <div style="padding-top:10px;height: 20px; line-height: 20px;">
-            <Tooltip content="适合RESTful接口，POST创建PUT更新" placement="right">
+            <Tooltip content="适合RESTful接口，POST创建PUT更新" placement="right" :max-width="250" transfer>
               <i class="ivu-icon ivu-icon-ios-help-circle-outline"></i>
             </Tooltip>
             <a href="javascript:void(9);" @click="copy">一键复制到下面</a>

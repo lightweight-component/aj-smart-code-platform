@@ -33,236 +33,245 @@
       <template v-slot:action="{ row, index }">
         <span v-for="(item, _index) in cfg.actionButtons" :key="_index">
           <a @click="btnClk(item.event, row, index)">{{ item.text }}</a>
-          <Divider v-if="_index != (cfg.actionButtons.length - 1)" type="vertical" />
+          <Divider v-if="_index != ((cfg.actionButtons?.length ?? 0) - 1)" type="vertical" />
         </span>
       </template>
     </Table>
 
     <div class="ivu-mt ivu-text-right" v-if="cfg.isPage">
-      <Page :total="list.total" :current.sync="list.pageNo" show-total show-sizer :page-size="list.pageSize" />
+      <Page :total="list.total" v-model="list.pageNo" show-total show-sizer :page-size="list.pageSize" />
     </div>
 
     <Modal v-model="isShowForm" :title="form.title" width="1100" ok-text="保存" @on-ok="formSave">
-      <FromRenderer ref="FromRenderer" :cfg="form.cfg" :fields="form.fields" />
+      <FromRenderer ref="FromRenderer" :cfg="form.cfg" :fields="form.fields" :status="form.status" />
     </Modal>
   </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, ref } from 'vue';
-import { requestResponse, type ApiResponse } from '../../api/http';
-import { runtimeConfig } from '../../config/runtime';
-import FromRenderer from '../form/renderer/form-factory-renderer.vue';
+import { defineComponent, getCurrentInstance, reactive, ref, watch, type ComponentPublicInstance, type PropType, type Ref } from "vue";
+import { Message, Modal } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
+import { runtimeConfig } from "../../config/runtime";
+import FromRenderer from "../form/renderer/form-factory-renderer.vue";
 
-/**
- * 列表渲染器
- * 调用器
- */
+export interface LegacyListConfig {
+  isPage?: boolean;
+  dataBinding?: ListDataBinding;
+  toolbarButtons?: ListButton[];
+  actionButtons?: ListButton[];
+  bindingForm?: { id: number };
+}
+
+export interface ListDataBinding {
+  url?: string;
+  baseParams?: string;
+  beforeRequest?: string;
+}
+
+export interface ListButton {
+  text: string;
+  event: string;
+}
+
+export interface SearchField {
+  type?: string;
+  field: string;
+  name: string;
+}
+
+export interface ListRow {
+  id?: number;
+  name?: string;
+}
+
+export interface FormRendererRef {
+  data: Record<string, unknown>;
+}
+
+const API_ROOT_PREFIX: string = "{API_ROOT_PREFIX}";
+
 export default defineComponent({
-  setup() {
-    const FromRenderer = ref();
-
-    return { FromRenderer };
-  },
   components: { FromRenderer },
   props: {
-    col: { type: Array, required: true },
-    cfg: { type: Object, required: true },
-    initTableData: { type: Array, required: true },
-    searchFields: { type: Array, required: false },
-    apiRoot: { type: String, required: false } // 可选的
+    col: { type: Array, required: true }, // 已转换的表格列
+    cfg: { type: Object as PropType<LegacyListConfig>, required: true }, // 列表配置
+    initTableData: { type: Array, required: true }, // 初始表格数据
+    searchFields: { type: Array as PropType<SearchField[]>, required: false }, // 搜索栏字段
+    apiRoot: String, // 打开绑定表单时使用的接口前缀
   },
-  data() {
-    return {
-      isShowForm: false,          // 是否显示表单窗体
-      tableData: this.initTableData,
-      list: {
-        columns: [], // 未使用
-        data: this.initTableData,
-        total: 0,
-        pageNo: 1,
-        pageSize: 10,
-        loading: false,
-        search: {
-          name: ''
-        }
-      } as TableListConfig,
-      form: {
-        title: '',
-        cfg: {} as FormFactory_Config,
-        fields: [] as FormFactory_ItemConfig[]
+  setup(props) {
+    const instance: ComponentPublicInstance | null | undefined = getCurrentInstance()?.proxy; // 供旧配置脚本使用的组件实例
+    const FromRenderer: Ref<FormRendererRef | null> = ref(null); // 弹窗中的表单渲染器
+    const isShowForm: Ref<boolean> = ref(false); // 是否打开表单弹窗
+    const tableData: Ref<unknown[]> = ref(props.initTableData); // 供旧脚本访问的初始数据
+    const list = reactive({
+      columns: [] as unknown[], // 供旧脚本访问的列状态
+      data: props.initTableData,
+      total: 0,
+      pageNo: 1,
+      pageSize: 10,
+      loading: false,
+      search: { name: "" },
+    });
+    const form = reactive({
+      title: "",
+      status: 1, // 0=查看，1=新增，2=修改
+      cfg: {} as Partial<FormFactory_Config>,
+      fields: [] as FormFactory_ItemConfig[],
+    });
+
+    watch(() => list.pageNo, getData);
+
+    async function getData(): Promise<void> {
+      list.loading = true;
+      try {
+        const params: Record<string, unknown> = { pageNo: list.pageNo, pageSize: list.pageSize };
+        if (list.search.name)
+          params.where = `name LIKE '%${list.search.name}%'`;
+
+        const request = prepareRequest(props.cfg.dataBinding, params, instance);
+        list.data = [];
+        if (!request)
+          return;
+
+        const response = await requestResponse<{ rows: unknown[]; total: number }>(request.url, { params: request.params });
+        if (response.status) {
+          list.data = response.data.rows;
+          list.total = response.data.total;
+        } else
+          Message.warning(response.message || "获取列表失败");
+      } catch (error: unknown) {
+        Message.error(error instanceof Error ? error.message : "请求失败");
+      } finally {
+        list.loading = false;
       }
-    };
-  },
-  methods: {
-    getData(): void {
-      this.list.loading = true;
-      const params: any = { pageNo: this.list.pageNo, pageSize: this.list.pageSize };
+    }
 
-      // @ts-ignore
-      if (this.list.search.name)
-        // @ts-ignore
-        params.where = `name LIKE '%${this.list.search.name}%'`;
+    function viewEntity(row: ListRow, rowId: number): void {
+      void _openForm(row, rowId, 0);
+    }
 
-      const listCfg: ListFactory_ListConfig = this.cfg as ListFactory_ListConfig;
-      const r: ManagedRequest | null = prepareRequest(listCfg.dataBinding, params, this);
-      this.list.data = []; // 清空数据
+    function createEntity(): void {
+      if (FromRenderer.value)
+        FromRenderer.value.data = {};
 
-      if (!r) {
-        this.list.loading = false;
-        return;
-      }
+      void _openForm(null, undefined, 1);
+    }
 
-      if (r)
-        requestResponse<any>(r.url, { params: r.params }).then((j: ApiResponse<any>) => {
-          if (j.status) {
-            this.list.data = j.data.rows;
-            this.list.total = j.data.total;
-          } else this.$Message.warning(j.message);
+    function editEntity(row: ListRow, rowId: number): void {
+      void _openForm(row, rowId, 2);
+    }
 
-          this.list.loading = false;
-        }).catch((error: unknown) => { this.list.loading = false; this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
-
-    viewEntity(row: any, rowId: number): void {
-      this._openForm(row, rowId, 0);
-    },
-    /**
-     * 创建实体
-     */
-    createEntity(): void {
-      this.FromRenderer.data = {};
-      this.FromRenderer.$forceUpdate();
-      this._openForm(null, undefined, 1);
-    },
-    /**
-     * 编辑实体
-     */
-    editEntity(row: any, rowId: number): void {
-      this._openForm(row, rowId, 2);
-    },
-    /**
-     * 删除
-     * 
-     * @param url 
-     * @param text 
-     */
-    delEntity(url: string, text: string): void {
-      this.$Modal.confirm({
+    function delEntity(url: string, text: string): void {
+      Modal.confirm({
         title: "确认删除",
         content: "是否删除" + text + "？",
-        onOk: () => {
-          requestResponse<any>(url, { method: 'DELETE' }).then((j: ApiResponse<any>) => {
-            if (j && j.status) {
-              this.$Message.success('删除成功');
-              this.getData();
+        onOk: async () => {
+          try {
+            const response = await requestResponse(url, { method: "DELETE" });
+            if (response.status) {
+              Message.success("删除成功");
+              void getData();
             } else
-              this.$Message.error(j.message);
-          }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
+              Message.error(response.message || "删除失败");
+          } catch (error: unknown) {
+            Message.error(error instanceof Error ? error.message : "请求失败");
+          }
         },
       });
-    },
+    }
 
-    // 打开表单，这是全屏的方式
-    _openCreateFormFull(formId: number, name: string): void {
+    function _openCreateFormFull(formId: number, name: string): void {
       location.hash = `#/form?formId=${formId}&title=${name}`;
-    },
+    }
 
-    _openEditFormFull(formId: number, name: string, entityId: number): void {
+    function _openEditFormFull(formId: number, name: string, entityId: number): void {
       location.hash = `#/form?formId=${formId}&title=${name}&entityId=${entityId}`;
-    },
+    }
 
-    _openForm(row: any, rowId?: number, formMode?: number): void {
-      // 加载表单配置
-      // @ts-ignore
-      const apiRoot: string = this.apiRoot || this.$parent.$parent.$parent.apiRoot;
-
-      if (!apiRoot)
-        alert('无法获取根目录');
-
-      if (formMode == 0)
-        this.form.title = `查看 ${row.name}`;
-      else if (formMode == 1)
-        this.form.title = `新建`;
-      else if (formMode == 2)
-        this.form.title = `编辑 ${row.name}`;
-
-      let formCfgId: number;//  表单配置
-
-      if (!this.cfg.bindingForm || !this.cfg.bindingForm.id) {
-        alert('未绑定表单，无法打开');
+    async function _openForm(row: ListRow | null, _rowId?: number, formMode = 1): Promise<void> {
+      const ancestor = instance?.$parent?.$parent?.$parent as (ComponentPublicInstance & { apiRoot?: string }) | undefined;
+      const apiRoot: string | undefined = props.apiRoot || ancestor?.apiRoot;
+      if (!apiRoot) {
+        alert("无法获取根目录");
         return;
-      } else
-        formCfgId = this.cfg.bindingForm.id;//  表单配置
-      debugger
+      }
 
-      requestResponse<any>(`${apiRoot}/common_api/widget_config/${formCfgId}`).then((j: ApiResponse<any>) => {
-        if (j.status) {
-          this.isShowForm = true;
-          this.form.cfg = j.data.config;// 数据库记录转换到 配置对象;
-          const cfg: FormFactory_Config = this.form.cfg;
-          this.form.fields = cfg.fields;
-          this.FromRenderer.status = formMode;
+      const formCfgId: number | undefined = props.cfg.bindingForm?.id;
+      if (!formCfgId) {
+        alert("未绑定表单，无法打开");
+        return;
+      }
 
-          // if (formMode == 0 || formMode == 2) {
-          //     FormLoaderMethod.methods.loadInfo.call({
-          //         cfg: cfg,
-          //         $refs: { FromRenderer: this.$refs.FromRenderer }
-          //     }, rowId);
-          // }
+      if (formMode === 0)
+        form.title = `查看 ${row?.name}`;
+      else if (formMode === 1)
+        form.title = "新建";
+      else if (formMode === 2)
+        form.title = `编辑 ${row?.name}`;
+
+      try {
+        const response = await requestResponse<{ config: FormFactory_Config }>(`${apiRoot}/common_api/widget_config/${formCfgId}`);
+        if (response.status) {
+          form.cfg = response.data.config;
+          form.fields = response.data.config.fields;
+          form.status = formMode;
+          isShowForm.value = true;
         } else
-          this.$Message.error('未有任何配置');
-      }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-    },
+          Message.error("未有任何配置");
+      } catch (error: unknown) {
+        Message.error(error instanceof Error ? error.message : "请求失败");
+      }
+    }
 
-    _delete(row: any, api: string): void {
-      this.$Modal.confirm({
-        title: '删除实体',
-        content: `<p>确定删除 ${row.name || '记录'} #${row.id}？</p>`,
-        onOk: () => {
-          requestResponse<any>(`${api}/${row.id}`, { method: 'DELETE' }).then((j: ApiResponse<any>) => {
-            if (j.status) {
-              this.$Message.info('删除成功');
-              this.getData();
+    function _delete(row: ListRow, api: string): void {
+      Modal.confirm({
+        title: "删除实体",
+        content: `<p>确定删除 ${row.name || "记录"} #${row.id}？</p>`,
+        onOk: async () => {
+          try {
+            const response = await requestResponse(`${api}/${row.id}`, { method: "DELETE" });
+            if (response.status) {
+              Message.info("删除成功");
+              void getData();
             } else
-              this.$Message.warning(j.message);
-          }).catch((error: unknown) => { this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
+              Message.warning(response.message || "删除失败");
+          } catch (error: unknown) {
+            Message.error(error instanceof Error ? error.message : "请求失败");
+          }
         },
-        okText: '删除'
+        okText: "删除",
       });
-    },
+    }
 
-    formSave(): void {
-    },
-    btnClk(js: string, entity?: object, index?: number): void {
-      if (entity) {
-        const fn: any = new Function('row', 'index', js);
-        fn.call(this, entity, index);
-      } else
-        eval(js);
+    function formSave(): void {
     }
+
+    function btnClk(js: string, entity?: object, index?: number): void {
+      runButtonScript.call(instance, js, entity, index);
+    }
+
+    return {
+      FromRenderer, isShowForm, tableData, list, form, getData, viewEntity, createEntity,
+      editEntity, delEntity, _openCreateFormFull, _openEditFormFull, _openForm, _delete, formSave, btnClk,
+    };
   },
-  watch: {
-    'list.pageNo'(v: number): void {
-      this.getData();
-    }
-  }
 });
 
-/**
- * 数据绑定的公用方法
- */
-const API_ROOT_PREFIX: string = '{API_ROOT_PREFIX}';
+function runButtonScript(this: ComponentPublicInstance | null | undefined, js: string, entity?: object, index?: number): void {
+  if (entity) {
+    const handler = new Function("row", "index", js);
+    handler.call(this, entity, index);
+  } else
+    eval(js);
+}
 
-/**
- * 请求前的准备
- * 
- * @param dataBinding   配置对象
- * @param params        请求参数，可选的。如果没有则创建一个 空对象
- * @param cmp           组件实例，可选的。用于 beforeRequest 函数指定 this 指针
- * @returns 请求参数
- */
-function prepareRequest(dataBinding: DataBinding, params?: any, cmp?: any): ManagedRequest | null {
+function prepareRequest(
+  dataBinding: ListDataBinding | undefined,
+  params: Record<string, unknown>,
+  instance: ComponentPublicInstance | null | undefined,
+): { url: string; params: Record<string, unknown> } | null {
   if (!dataBinding) {
     alert("未有数据绑定！");
     return null;
@@ -273,29 +282,20 @@ function prepareRequest(dataBinding: DataBinding, params?: any, cmp?: any): Mana
     return null;
   }
 
-  let url: string = dataBinding.url;
-
-  if (url.indexOf(API_ROOT_PREFIX) != -1)
-    url = dataBinding.url.replace(API_ROOT_PREFIX, runtimeConfig.adminApiRoot);
-
-  if (!params)
-    params = {};
-
+  const url: string = dataBinding.url.replace(API_ROOT_PREFIX, runtimeConfig.adminApiRoot);
   if (dataBinding.baseParams)
     Object.assign(params, JSON.parse(dataBinding.baseParams));
 
   if (dataBinding.beforeRequest) {
-    const before: Function = new Function('params', dataBinding.beforeRequest);
-    // @ts-ignore
-    before.call(cmp || this, params);
+    const before = new Function("params", dataBinding.beforeRequest);
+    before.call(instance, params);
   }
 
-  return { url: url, params: params };
+  return { url, params };
 }
 </script>
 
 <style scoped>
-
 .searchFieldInput {
   width: 240px;
   margin: 10px 10px 0px 0;

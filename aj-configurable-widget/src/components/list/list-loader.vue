@@ -1,22 +1,12 @@
 <template>
     <div>
         <span v-if="modalInfo || !isShowForm">
-            <!-- 搜索表单 -->
-            <!-- <Card :bordered="false" dis-hover class="common-search-panel" style="text-align:left" v-if="showSearch">
-                <span style="float:right;">
-                    <Button type="primary" icon="ios-search" @click="$parent.getData()">查询</Button>
-                    <Button style="margin-left:10px" @click="reset">重置</Button>
-                </span>
-                <Input suffix="ios-search" v-model="list.search.name" @on-enter="getData" clearable
-                    :placeholder="'请输入' + widgetName_ + '名称'" />
-            </Card> -->
-
             <Card :bordered="false" dis-hover>
                 <!-- 搜索表单 -->
                 <div style="margin:20px 0;  overflow: hidden;">
                     <div class="common-search-panel" v-if="showSearch">
                         <span style="float:right;">
-                            <Button type="primary" icon="ios-search" @click="$parent.getData()">查询</Button>
+                            <Button type="primary" icon="ios-search" @click="search">查询</Button>
                             <Button style="margin-left:10px" @click="reset">重置</Button>
                         </span>
                         <Input suffix="ios-search" v-model="list.search.name" @on-enter="getData" clearable
@@ -35,7 +25,7 @@
                             <Icon size="20" type="ios-refresh" @click="getData" style="cursor: pointer;" />
                         </Tooltip>
                         <slot name="toolbar"></slot>
-                        <Button v-if="showCreateBtn" type="primary" icon="md-add" @click="onCreate">新建{{
+                        <Button v-if="showCreateBtn" type="primary" icon="md-add" @click="onCreate()">新建{{
                             widgetName_ }}</Button>
                     </div>
                 </div>
@@ -43,7 +33,8 @@
                     <template v-slot:action="{ row }">
                         <slot name="list_action" :item="row"></slot>
 
-                        <a style="color:green;" @click="onEdit(row.id)" v-if="showEditBtn">{{ editBtnAsView ? '查看' :
+                        <a style="color:green;" @click.stop="onEdit(row.id)" v-if="showEditBtn">{{ editBtnAsView ? '查看'
+                            :
                             '编辑' }}</a>
                         <Divider type="vertical" v-if="showEditBtn" />
                         <Poptip confirm transfer title="是否要删除此行？" @on-ok="deleteInfo(row.id)">
@@ -52,248 +43,24 @@
                     </template>
                 </Table>
 
-                <Page class="ivu-mt ivu-text-right" :total="list.total" :current="list.pageNo" show-total show-sizer
+                <Page class="ivu-mt ivu-text-right" :total="list.total" :model-value="list.pageNo" show-total show-sizer
                     :page-size="list.limit" @on-change="onPageNoChange" @on-page-size-change="handleChangePageSize" />
             </Card>
         </span>
 
         <Modal v-if="modalInfo" v-model="isShowForm" :title="widgetName_" width="800" footer-hide>
-            <FormLoader ref="FormLoader" />
+            <FormLoader ref="modalForm" />
         </Modal>
 
         <span v-if="!modalInfo && isShowForm">
-            <a href="#" @click="isShowForm = false">返回列表</a>
-            <!-- <FormLoader ref="FormLoader2a" style="width:1200px;margin: 0 auto;" /> -->
+            <a href="#" @click.prevent="isShowForm = false">返回列表</a>
+            <FormLoader ref="inlineForm" style="width:1200px;margin: 0 auto;" />
         </span>
     </div>
 </template>
 
 <script lang="ts">
-import { defineComponent, useTemplateRef } from 'vue';
-import { requestResponse, type ApiResponse } from '../../api/http';
-import { runtimeConfig } from '../../config/runtime';
-import { getRealUrl } from '../common/utils.js';
-import type { iViewTableColumn, JsonParam, ListFactory_ListConfig_New, TableColumn } from "../../types/list-widget";
-import List from '../common/common-ui';
-import FormLoader from "../form/form-loader.vue";
-
-export default defineComponent({
-    name: "ListLoader",
-    setup() {
-        const table = useTemplateRef<{
-            exportCsv(options: { filename: string; columns: unknown[]; data: unknown[] }): void;
-        }>("table");
-
-        function exportCsv(columns: unknown[], data: unknown[]): void {
-            table.value?.exportCsv({
-                filename: 'Export data',
-                columns: columns.filter(column => (column as { slot?: string }).slot !== 'action'),
-                data,
-            });
-        }
-
-        return { exportCsv };
-    },
-    components: { FormLoader },
-    props: {
-        createRoute: { type: String, required: false },     // 新建事件触发时候，进入的路由地址
-        editRoute: { type: String, required: false },       // 编辑事件触发时候，进入的路由地址
-        defaultAction: { type: Boolean, required: false, default: true },
-        id: { type: Number, required: false, default: 0 },
-        showSearch: { type: Boolean, required: false, default: true },
-        modalInfo: { type: Boolean, required: false, default: true }, // 是否弹窗显示详情，false 为进入新页面
-        showCreateBtn: { type: Boolean, default: false },// 是否显示创建按钮
-        showEditBtn: { type: Boolean, default: true }, // 是否显示 编辑 按钮
-        showExportCvsBtn: { type: Boolean, default: false }, // 是否显示 导出 CVS 按钮
-        editBtnAsView: { type: Boolean, default: false },// 是否改编辑按钮为查看按钮
-    },
-    data() {
-        return {
-            widgetName_: '',
-            cfg: { fields: [] },
-            listApiUrl_: '',
-            colDefId: this.id,
-            list: {
-                columns: [],
-                data: [],
-                total: 0,
-                start: 0,
-                limit: 9,
-                pageNo: 1,
-                pageSize: 9,
-                loading: false,
-                search: {
-                    name: ''
-                },
-            } as TableListConfig,
-            isShowForm: false,
-            bindingFormId: 0
-        };
-    },
-
-    mounted(): void {
-        if (this.id)
-            this.getRemoteColDef();
-    },
-
-    methods: {
-        /**
-         * 加载列定义
-         */
-        getRemoteColDef(): void {
-            requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${this.colDefId}`).then((j: ApiResponse<any>) => {
-                this.list.loading = false;
-
-                if (j.status) {
-                    this.widgetName_ = j.data.name;
-                    this.renderConfig(j.data.config);
-                } else
-                    this.$Message.warning(j.message || '获取列表失败');
-            }).catch((error: unknown) => { this.list.loading = false; this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-        },
-        renderConfig(cfg: ListFactory_ListConfig_New): void {
-            this.bindingFormId = cfg.bindingFormId || 0;
-            this.listApiUrl_ = getRealUrl(cfg.dataBinding.url);
-            const colDefs: TableColumn[] = cfg.fields;
-            this.list.columns = [];
-
-            colDefs.forEach((item: TableColumn) => { // 转换为 iView 的配置
-                if (item.isShow) {
-                    const rendererColDef: iViewTableColumn = { title: item.title, key: item.key, width: item.width, minWidth: item.minWidth, align: item.align };
-                    cellRender(rendererColDef, item);
-                    this.list.columns.push(rendererColDef);
-                }
-            });
-
-            if (this.defaultAction)
-                this.list.columns.push({ title: "操作", slot: "action", align: "center", width: 200 });
-
-            this.getData();
-        },
-        getData(): void {
-            this.list.loading = true;
-            // if (this.list.search.name)
-            //     params.where = `name LIKE '%${this.list.search.name}%'`;
-
-            let api: string = this.listApiUrl_;
-            api += ((api.indexOf('?') > -1) ? '&' : '?') + `pageNo=${this.list.pageNo}&pageSize=${this.list.pageSize}`;
-
-            requestResponse<any>(api).then((j: ApiResponse<any>) => {
-                this.list.loading = false;
-
-                if (j.status) {
-                    if (j.data.zero) {
-                        this.$Message.warning('暂无数据');
-                    } else {
-                        this.list.data = j.data.list as any[];
-                        this.list.total = j.data.totalCount as number;
-                    }
-                } else
-                    this.$Message.warning(j.message || '获取列表失败');
-            }).catch((error: unknown) => { this.list.loading = false; this.$Message.error(error instanceof Error ? error.message : '请求失败'); });
-        },
-        onPageNoChange(pageNo: number): void {
-            this.list.pageNo = pageNo;
-            this.getData();
-        },
-        /**
-         * 分页记录数
-         */
-        handleChangePageSize(pageSize: number): void {
-            this.list.limit = this.list.pageSize = pageSize;
-            this.getData();
-        },
-        reset(): void {
-            for (const i in this.search)
-                this.search[i] = "";
-
-            this.getData();
-        },
-        /**
-         * 新建
-         */
-        onCreate(id: number): void {
-            if (this.createRoute)
-                this.$router.push({ path: this.createRoute }); // 进入详情页，采用相对路径
-            else if (this.$parent.onCreate)
-                this.$parent.edit(id);
-            else if (this.modalInfo) {
-                this.isShowForm = true;
-                const formLoader: any = this.$refs.FormLoader;
-                formLoader.formId = this.bindingFormId;
-                formLoader.entityId = 0;
-                formLoader.load();
-            }
-        },
-        /**
-         * 编辑
-         */
-        onEdit(id: number): void {
-            if (this.editRoute)
-                this.$router.push({ path: this.editRoute, query: { id } }); // 进入详情页，采用相对路径
-            else if (this.$parent.onEdit)
-                this.$parent.edit(id);
-            else {
-                this.isShowForm = true;
-
-                if (!this.modalInfo) {
-                    setTimeout(() => {
-                        this.$refs.FormLoader2a.formId = this.bindingFormId;
-                        this.$refs.FormLoader2a.load();
-                    });
-                } else {
-                    const formLoader = this.$refs.FormLoader as InstanceType<typeof FormLoader>;
-                    formLoader.formId = this.bindingFormId;
-                    formLoader.entityId = id;
-                    formLoader.load(this.editBtnAsView);
-                }
-            }
-        },
-
-        async deleteInfo(id: number): Promise<void> {
-            if (!this.listApiUrl_) {
-                this.$Message.error('未配置列表接口，无法删除');
-                return;
-            }
-
-            this.list.loading = true;
-
-            try {
-                // 分页接口 /resource/page_no 对应的删除接口为 /resource/{id}。
-                const resourceUrl = this.listApiUrl_.split(/[?#]/, 1)[0].replace(/\/+$/, '').replace(/\/page_no$/, '');
-                const resp = await requestResponse(`${resourceUrl}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-
-                List.afterDelete(() => {
-                    const index = this.list.data.findIndex(row => row && typeof row === 'object' && 'id' in row && row.id === id);
-                    if (index !== -1) {
-                        this.list.data.splice(index, 1);
-                        this.list.total--;
-                    }
-                }).call(this, resp);
-            } catch (error: unknown) {
-                this.$Message.error(error instanceof Error ? error.message : '删除失败');
-            } finally {
-                this.list.loading = false;
-            }
-        },
-    },
-    watch: {
-        /**
-         * 分页
-         * 
-         * @param v 
-         */
-        colDefId(v: number): void {
-            this.getRemoteColDef();
-        },
-        'cfg': {
-            handler(cfg: ListFactory_ListConfig_New): void {
-                this.renderConfig(cfg);
-            },
-            deep: true
-        }
-    },
-});
+import type { iViewTableColumn, JsonParam, TableColumn } from "../../types/list-widget";
 
 /**
  * 常见的单元格渲染器
@@ -377,13 +144,11 @@ function state(h: (a: string, b: object, c: string) => any, params: any) {
                 style: { color: '#52c41a', fontSize: '20px' },
                 attrs: { title: '正常' }
             }, dot);
-            break;
         case -1:
             return h('div', {
                 style: { color: 'red', fontSize: '20px' },
                 attrs: { title: '已删除' }
             }, dot);
-            break;
         default:
             return h('div', {
                 style: { color: 'yellow', fontSize: '20px' },
@@ -413,7 +178,7 @@ function state(h: (a: string, b: object, c: string) => any, params: any) {
 
 function sex(h: (a: string, b: string) => any, params: any) {
     const value: string = params.row[params.column.key]; // 取出当前值
-    let str = '';
+    let str: string = '';
 
     switch (value) {
         case 'MALE':
@@ -584,6 +349,259 @@ function customRender(arr: JsonParam[]): (h: (a: string, b: any) => any, params:
         return (value == '0' || value) ? h('span', map[value]) : '';
     };
 }
+</script>
+
+<script setup lang="ts">
+import { getCurrentInstance, nextTick, onMounted, reactive, ref, useTemplateRef, watch, type ComponentPublicInstance, type Ref } from "vue";
+import { useRouter } from "vue-router";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
+import { runtimeConfig } from "../../config/runtime";
+import type { ListFactory_ListConfig_New } from "../../types/list-widget";
+import FormLoader from "../form/form-loader.vue";
+import { getRealUrl } from "../common/utils";
+
+defineOptions({ name: "ListLoader" });
+
+const props = defineProps({
+    createRoute: String, // 新建时直接跳转的路由
+    editRoute: String, // 编辑时直接跳转的路由
+    defaultAction: { type: Boolean, default: true }, // 是否追加操作列
+    id: { type: Number, default: 0 }, // 列表配置 ID
+    showSearch: { type: Boolean, default: true }, // 是否显示搜索区
+    modalInfo: { type: Boolean, default: true }, // 是否在弹窗中显示表单
+    showCreateBtn: { type: Boolean, default: false }, // 是否显示新建按钮
+    showEditBtn: { type: Boolean, default: true }, // 是否显示编辑或查看按钮
+    showExportCvsBtn: { type: Boolean, default: false }, // 是否显示 CSV 导出按钮
+    editBtnAsView: { type: Boolean, default: false }, // 点击编辑入口时是否以只读模式打开
+});
+
+const router: ReturnType<typeof useRouter> = useRouter();
+const instance = getCurrentInstance(); // 兼容原有父组件的列表操作回调
+const table = useTemplateRef<{
+    exportCsv(options: { filename: string; columns: unknown[]; data: unknown[] }): void;
+}>("table"); // 当前 View UI Plus 表格
+const modalForm = useTemplateRef<InstanceType<typeof FormLoader>>("modalForm"); // 弹窗表单
+const inlineForm = useTemplateRef<InstanceType<typeof FormLoader>>("inlineForm"); // 内嵌表单
+
+const widgetName_: Ref<string> = ref(""); // 列表标题
+const cfg: Ref<ListFactory_ListConfig_New> = ref({ page: 1, fields: [], dataBinding: { url: "" } }); // 外部可写入的预览配置
+const listApiUrl_: Ref<string> = ref(""); // 分页数据接口
+const colDefId: Ref<number> = ref(props.id); // 当前列表配置 ID
+const isShowForm: Ref<boolean> = ref(false); // 是否正在显示关联表单
+const bindingFormId: Ref<number> = ref(0); // 绑定的表单配置 ID
+const list: TableListConfig = reactive({
+    columns: [],
+    data: [],
+    total: 0,
+    start: 0,
+    limit: 9,
+    pageNo: 1,
+    pageSize: 9,
+    loading: false,
+    search: { name: "" },
+});
+
+onMounted(() => {
+    if (props.id)
+        void getRemoteColDef();
+});
+
+watch(colDefId, () => void getRemoteColDef());
+watch(cfg, renderConfig, { deep: true });
+
+async function getRemoteColDef(): Promise<void> {
+    const configId: number = colDefId.value;
+    try {
+        const response = await requestResponse<{ name: string; config: ListFactory_ListConfig_New }>(
+            `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${configId}`,
+        );
+        if (configId !== colDefId.value)
+            return;
+
+        if (response.status) {
+            widgetName_.value = response.data.name;
+            renderConfig(response.data.config);
+        } else
+            Message.warning(response.message || "获取列表失败");
+    } catch (error: unknown) {
+        if (configId === colDefId.value)
+            Message.error(error instanceof Error ? error.message : "请求失败");
+    }
+}
+
+function renderConfig(config: ListFactory_ListConfig_New): void {
+    bindingFormId.value = config.bindingFormId || 0;
+    listApiUrl_.value = config.dataBinding?.url ? getRealUrl(config.dataBinding.url) : "";
+    list.columns = [];
+
+    for (const item of config.fields) {
+        if (!item.isShow)
+            continue;
+
+        const column: iViewTableColumn = {
+            title: item.title, key: item.key, width: item.width, minWidth: item.minWidth, align: item.align,
+        };
+        cellRender(column, item);
+        list.columns.push(column);
+    }
+
+    if (props.defaultAction)
+        list.columns.push({ title: "操作", slot: "action", align: "center", width: 200 });
+
+    void getData();
+}
+
+async function getData(): Promise<void> {
+    if (!listApiUrl_.value) {
+        list.data = [];
+        list.total = 0;
+        return;
+    }
+
+    list.loading = true;
+    try {
+        const response = await requestResponse<{ zero?: boolean; list: unknown[]; totalCount: number }>(listApiUrl_.value, {
+            params: { pageNo: list.pageNo, pageSize: list.pageSize },
+        });
+
+        if (!response.status)
+            Message.warning(response.message || "获取列表失败");
+        else if (response.data.zero)
+            Message.warning("暂无数据");
+        else {
+            list.data = response.data.list;
+            list.total = response.data.totalCount;
+        }
+    } catch (error: unknown) {
+        Message.error(error instanceof Error ? error.message : "请求失败");
+    } finally {
+        list.loading = false;
+    }
+}
+
+function onPageNoChange(pageNo: number): void {
+    list.pageNo = pageNo;
+    void getData();
+}
+
+function handleChangePageSize(pageSize: number): void {
+    list.limit = list.pageSize = pageSize;
+    void getData();
+}
+
+function reset(): void {
+    list.search.name = "";
+    void getData();
+}
+
+function exportCsv(columns: unknown[], data: unknown[]): void {
+    table.value?.exportCsv({
+        filename: "Export data",
+        columns: columns.filter(column => (column as { slot?: string }).slot !== "action"),
+        data,
+    });
+}
+
+type LegacyListParent = ComponentPublicInstance & {
+    getData?: () => void;
+    onCreate?: () => void;
+    onEdit?: (id: number) => void;
+    edit?: (id?: number) => void;
+};
+
+function legacyParent(): LegacyListParent | null | undefined {
+    return instance?.proxy?.$parent as LegacyListParent | null | undefined;
+}
+
+function search(): void {
+    const parent = legacyParent();
+
+    if (parent?.getData)
+        parent.getData();
+    else
+        void getData();
+}
+
+function onCreate(id?: number): void {
+    if (props.createRoute) {
+        void router.push({ path: props.createRoute });
+        return;
+    }
+
+    const parent = legacyParent();
+
+    if (parent?.onCreate) {
+        if (parent.edit)
+            parent.edit(id);
+        else
+            parent.onCreate();
+    } else if (props.modalInfo)
+        void openForm(0);
+}
+
+function onEdit(id: number): void {
+    if (props.editRoute) {
+        void router.push({ path: props.editRoute, query: { id } });
+        return;
+    }
+
+    const parent = legacyParent();
+
+    if (parent?.onEdit) {
+        if (parent.edit)
+            parent.edit(id);
+        else
+            parent.onEdit(id);
+    } else
+        void openForm(id, props.editBtnAsView);
+}
+
+async function openForm(id: number, readOnly = false): Promise<void> {
+    isShowForm.value = true;
+    await nextTick();
+    const form = props.modalInfo ? modalForm.value : inlineForm.value;
+    if (!form)
+        return;
+
+    form.formId = bindingFormId.value;
+    form.entityId = id;
+    void form.load(readOnly);
+}
+
+async function deleteInfo(id: number): Promise<void> {
+    if (!listApiUrl_.value) {
+        Message.error("未配置列表接口，无法删除");
+        return;
+    }
+
+    list.loading = true;
+    try {
+        // 分页接口 /resource/page_no 对应的删除接口为 /resource/{id}。
+        const resourceUrl: string = listApiUrl_.value.split(/[?#]/, 1)[0].replace(/\/+$/, "").replace(/\/page_no$/, "");
+        const response = await requestResponse(`${resourceUrl}/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+        if (response.status) {
+            const index: number = list.data.findIndex(row => row && typeof row === "object" && "id" in row && row.id === id);
+            if (index !== -1) {
+                list.data.splice(index, 1);
+                list.total--;
+            }
+            Message.success("删除成功");
+        } else
+            Message.info("删除失败。" + response.message);
+    } catch (error: unknown) {
+        Message.error(error instanceof Error ? error.message : "删除失败");
+    } finally {
+        list.loading = false;
+    }
+}
+
+defineExpose({
+    cfg, list, colDefId, widgetName_, listApiUrl_, isShowForm, bindingFormId,
+    getRemoteColDef, renderConfig, getData, onCreate, onEdit, deleteInfo, exportCsv,
+    onPageNoChange, handleChangePageSize, reset,
+});
 </script>
 
 <style scoped>

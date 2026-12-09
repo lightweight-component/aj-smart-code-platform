@@ -1,5 +1,5 @@
 <template>
-  <Form :label-width="100" style="padding:0 10% 0 0" label-colon>
+  <Form class="more-attrib-form" :label-width="100" style="padding:0 10% 0 0" label-colon>
     <Row>
       <Col span="12">
       <FormItem label="是否禁用">
@@ -125,6 +125,21 @@
       </Tooltip>
     </FormItem>
 
+    <template v-if="row.uiType == 23">
+      <FormItem label="金额按分存储">
+        <i-Switch v-model="extAttribs.inputInCents" />
+        &nbsp;<span>界面按元输入，表单值以分保存</span>
+      </FormItem>
+      <FormItem label="显示金额单位">
+        <i-Switch :model-value="extAttribs.showYuan ?? true" @update:model-value="extAttribs.showYuan = $event" />
+        &nbsp;<span>右侧显示「元」</span>
+      </FormItem>
+      <FormItem label="只允许整数">
+        <i-Switch v-model="extAttribs.integerOnly" />
+        &nbsp;<span>开启后隐藏已有金额的小数部分</span>
+      </FormItem>
+    </template>
+
     <FormItem v-if="row.uiType == 2 || row.uiType == 3 || row.uiType == 4" label="候选数据">
       <CandidateData :ext-attribs="extAttribs" />
     </FormItem>
@@ -153,5 +168,9 @@ const isInput: ComputedRef<boolean> = computed(() =>
 
 .more-attrib.input.small {
   width: 100px;
+}
+
+.more-attrib-form :deep(.ivu-form-item-content) {
+  color: gray;
 }
 </style>

@@ -1,14 +1,15 @@
 <!-- RMB 价格输入框 -->
 <template>
-    <Input type="text" :model-value="displayValue" @input.capture="validateInput"
+    <!-- 单位或符号开关变化时，重新计算 View UI Plus 的附加区域布局。 -->
+    <Input :key="`${showSymbol}-${showYuan}`" type="text" :model-value="displayValue" @input.capture="validateInput"
         @compositionend.capture="validateInput" @update:model-value="updateValue">
         <template v-if="showSymbol" #prepend>￥</template>
-        <template v-if="showYuan" #append>{{ inputInCents ? "分" : "元" }}</template>
+        <template v-if="showYuan" #append>元</template>
     </Input>
 </template>
 
 <script setup lang="ts">
-import { computed, type ComputedRef } from "vue";
+import { computed, shallowRef, watch, type ComputedRef, type ShallowRef } from "vue";
 import { Input } from "view-ui-plus";
 
 interface RmbPriceInputProps {
@@ -20,11 +21,11 @@ interface RmbPriceInputProps {
 }
 
 const props: Readonly<RmbPriceInputProps> = defineProps({
-    /** 金额文本，单位随 inputInCents 切换，空字符串表示未填写。 */
+    /** 绑定的金额文本，空字符串表示未填写。 */
     modelValue: { type: String, default: "" },
-    /** 是否按分输入，默认按元输入。切换时不自动换算已有金额。 */
+    /** 是否以分接收和回传绑定值。输入框内始终显示元。 */
     inputInCents: { type: Boolean, default: false },
-    /** 是否在右侧显示当前单位，默认显示。按分输入时显示「分」。 */
+    /** 是否在右侧显示「元」，默认显示。 */
     showYuan: { type: Boolean, default: true },
     /** 是否在左侧显示「￥」，默认隐藏。 */
     showSymbol: { type: Boolean, default: false },
@@ -38,13 +39,36 @@ const emit = defineEmits<{
 
 const decimalPattern: RegExp = /^\d*(?:\.\d*)?$/;
 const integerPattern: RegExp = /^\d*$/;
+const draft: ShallowRef<{ text: string; modelValue: string } | null> = shallowRef(null); // 保留输入中的小数点和末尾零
 
 const displayValue: ComputedRef<string> = computed(() => {
     if (!decimalPattern.test(props.modelValue))
         return "";
 
-    return props.integerOnly ? props.modelValue.split(".")[0] : props.modelValue;
+    if (props.inputInCents && draft.value?.modelValue === props.modelValue)
+        return draft.value.text;
+
+    const yuan: string = props.inputInCents ? shiftDecimal(props.modelValue, -2) : props.modelValue;
+    return props.integerOnly ? yuan.split(".")[0] : yuan;
 });
+
+watch(() => props.modelValue, value => {
+    if (draft.value?.modelValue !== value)
+        draft.value = null;
+});
+watch([() => props.inputInCents, () => props.integerOnly], () => { draft.value = null; });
+
+function shiftDecimal(value: string, places: -2 | 2): string {
+    if (!value || value === ".")
+        return "";
+
+    const [whole, fraction = ""] = value.split(".");
+    const digits: string = whole + fraction;
+    const point: number = whole.length + places;
+    const integer: string = (point <= 0 ? "0" : digits.slice(0, point).padEnd(point, "0")).replace(/^0+(?=\d)/, "");
+    const decimal: string = (point < 0 ? "0".repeat(-point) + digits : digits.slice(point)).replace(/0+$/, "");
+    return decimal ? integer + "." + decimal : integer;
+}
 
 function isValid(value: string): boolean {
     return (props.integerOnly ? integerPattern : decimalPattern).test(value);
@@ -60,7 +84,14 @@ function validateInput(event: Event): void {
 }
 
 function updateValue(value: string): void {
-    if (isValid(value) && value !== displayValue.value)
-        emit("update:modelValue", value);
+    if (!isValid(value) || value === displayValue.value)
+        return;
+
+    const modelValue: string = props.inputInCents ? shiftDecimal(value, 2) : value;
+    if (props.inputInCents)
+        draft.value = { text: value, modelValue };
+
+    if (modelValue !== props.modelValue)
+        emit("update:modelValue", modelValue);
 }
 </script>

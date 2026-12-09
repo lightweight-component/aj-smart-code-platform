@@ -43,12 +43,14 @@ export default defineComponent({
                     children.push([h(Col, { span: 24 }, { default: () => itemTag })]);
                 else if (uiLayout === 2) {
                     stack2.push(h(Col, { span: 12 }, { default: () => itemTag }));
+
                     if (stack2.length === 2) {
                         children.push(stack2);
                         stack2 = [];
                     }
                 } else if (uiLayout === 3) {
                     stack3.push(h(Col, { span: 8 }, { default: () => itemTag }));
+
                     if (stack3.length === 3) {
                         children.push(stack3);
                         stack3 = [];
@@ -56,7 +58,13 @@ export default defineComponent({
                 }
             }
 
+            if (stack2.length)
+                children.push(stack2);
+            if (stack3.length)
+                children.push(stack3);
+
             const rows: VNode[] = children.map(columns => h(Row, null, { default: () => columns }));
+            
             return h(Form, { ref: form, model: data.value, "label-width": props.cfg.labelWidth || 110 }, { default: () => rows });
         };
     },

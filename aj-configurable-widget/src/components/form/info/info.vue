@@ -30,8 +30,9 @@
       <div class="input-width"><Input type="text" size="small" v-model="asFormField(scope.item).label" /></div>
       <div class="input-width"><Input type="text" size="small" v-model="asFormField(scope.item).comment" /></div>
 
-      <div class="input-width" :class="{ hide: view != 'model' }" style="text-align: left;">
-        <Select size="small" title="表单控件类型" v-model="asFormField(scope.item).uiType" transfer>
+      <div v-if="view === 'model'" class="input-width" style="text-align: left;">
+        <Select size="small" title="表单控件类型" :model-value="asFormField(scope.item).uiType"
+          @update:model-value="updateUiType(scope.item, $event)" transfer>
           <OptionGroup label="字符类型">
             <Option :value="1">VARCHAR</Option>
             <Option :value="18">TEXT</Option>
@@ -72,12 +73,14 @@
         <Input size="small" type="text" v-model="asFormField(scope.item).defaultValue" placeholder="选填" />
       </div>
 
-      <div class="input-width" :class="{ hide: view != 'form' }" style="text-align: left;">
-        <Select size="small" title="表单控件类型" v-model="asFormField(scope.item).uiType" transfer>
+      <div v-if="view === 'form'" class="input-width" style="text-align: left;">
+        <Select size="small" title="表单控件类型" :model-value="asFormField(scope.item).uiType"
+          @update:model-value="updateUiType(scope.item, $event)" transfer>
           <OptionGroup label="常用表单组件">
             <Option :value="1">文本输入框 Input</Option>
             <Option :value="18">密码输入框 Password</Option>
             <Option :value="11">数字输入框 Number</Option>
+            <Option :value="23">价格输入框 RMB</Option>
             <Option :value="6">多行文本框 Textarea</Option>
             <Option :value="2">下拉列表 Select</Option>
             <Option :value="3">单选框 Radio</Option>
@@ -313,6 +316,11 @@ type EditorField = FormFactory_ItemConfig & { isCrossTable?: boolean };
 
 function asFormField(field: ConfigField): EditorField {
   return field as EditorField;
+}
+
+function updateUiType(field: ConfigField, value: unknown): void {
+  if (typeof value === "number")
+    asFormField(field).uiType = value;
 }
 
 function syncData(fields: ConfigField[]): void {

@@ -1,6 +1,6 @@
 <template>
-  <ConfigTable class="list-factory" below-perview v-model:name="name" :edit-index="editIndex" :fields="cfg.fields"
-    @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow"
+  <ConfigTable ref="configTable" class="list-factory" below-perview v-model:name="name" :edit-index="editIndex"
+    :fields="cfg.fields" @update:fields="syncData" @preview="perview" @save="saveOrUpdate" @add-row="addRow"
     @save-row="saveAddRow" @cancel-row="cancelAddRow" @select-fields="fieldsToCfg">
     <template v-slot:table-header>
       <div class="input-width">渲染器</div>
@@ -15,11 +15,11 @@
     </template>
 
     <template v-slot:table-fields="scope">
-      <div class="input-width"><Input type="text" size="small" v-model="scope.item.key" /></div>
-      <div class="input-width"><Input type="text" size="small" v-model="scope.item.title" /></div>
+      <div class="input-width"><Input type="text" size="small" v-model="asListField(scope.item).key" /></div>
+      <div class="input-width"><Input type="text" size="small" v-model="asListField(scope.item).title" /></div>
 
       <div class="input-width">
-        <Select size="small" v-model="scope.item.render" transfer>
+        <Select size="small" v-model="asListField(scope.item).render" transfer>
           <Option value="raw">原文输出</Option>
           <Option value="link">链接</Option>
           <Option value="link_http">显示地址的链接</Option>
@@ -38,7 +38,7 @@
       </div>
 
       <div class="align">
-        <Select size="small" v-model="scope.item.align" transfer>
+        <Select size="small" v-model="asListField(scope.item).align" transfer>
           <Option value="left">居左</Option>
           <Option value="center">居中</Option>
           <Option value="right">居右</Option>
@@ -46,26 +46,26 @@
       </div>
 
       <div class="number-width">
-        <Input type="number" size="small" v-model="scope.item.minWidth" style="margin:0 auto" />
+        <Input type="number" size="small" v-model="asListField(scope.item).minWidth" style="margin:0 auto" />
       </div>
       <div class="number-width">
-        <Input type="number" size="small" v-model="scope.item.width" />
+        <Input type="number" size="small" v-model="asListField(scope.item).width" />
       </div>
       <div class="number-width">
-        <Input type="number" size="small" v-model="scope.item.maxWidth" />
+        <Input type="number" size="small" v-model="asListField(scope.item).maxWidth" />
       </div>
 
       <div class="checkbox-width">
-        <Checkbox v-model="scope.item.isOneLine" />
+        <Checkbox v-model="asListField(scope.item).isOneLine" />
       </div>
       <!--       <div class="checkbox-width">
-        <Checkbox v-model="scope.item.canSearch" />
+        <Checkbox v-model="asListField(scope.item).canSearch" />
       </div> -->
       <div class="checkbox-width">
-        <Checkbox v-model="scope.item.sortable" />
+        <Checkbox v-model="asListField(scope.item).sortable" />
       </div>
       <div class="checkbox-width">
-        <Checkbox v-model="scope.item.canDropdownFilter" />
+        <Checkbox v-model="asListField(scope.item).canDropdownFilter" />
       </div>
     </template>
 
@@ -76,20 +76,6 @@
     <template v-slot:config-panel>
       <!-- 详细配置 -->
       <Form :label-width="120" label-colon>
-        <!--         <FormItem label="记录 id">{{$parent.id}}</FormItem>
-          <Row>
-            <Col span="12">
-            <FormItem label="数据源">
-              {{parent.datasourceName}}#{{parent.datasourceId}}
-            </FormItem>
-            </Col>
-            <Col span="12"> 
-            <FormItem label="绑定表名">
-              {{parent.tableName}}
-            </FormItem>
-            </Col>
-          </Row> -->
-
         <FormItem label="绑定的表单">{{ getFormConfig() }}
           <Button size="small" @click="isShowListModal = true">选择表单</Button>
         </FormItem>
@@ -113,8 +99,8 @@
 
         <!-- 选择哪张表单绑定 -->
         <Modal v-model="isShowListModal" title="选择表单" ok-text="关闭" cancel-text="" width="800">
-          <FastiViewTable :pickup="true" ref="SelectForm" widget-name="表单配置" :list-api-url="formListApi"
-            @on-select="onFormSelected($event)" :columns-def="formSelectorCols" />
+          <FastiViewTable :pickup="true" widget-name="表单配置" :list-api-url="formListApi" @on-select="onFormSelected"
+            :columns-def="formSelectorCols" />
         </Modal>
 
         <!-- <FormLoader ref="FormPerviewLoader" /> -->
@@ -135,160 +121,213 @@
   </ConfigTable>
 </template>
 
-<script lang="ts">
-import { defineComponent } from 'vue';
-import { runtimeConfig } from '../../config/runtime';
-import { cellRender } from './list-loader.vue';
-import ListRenderer from './list-factory-renderer.vue';
-import MoreAttrib from './list-more-attrib.vue';
-import FormLoader from "../form/form-loader.vue";
-import ConfigTable from '../common/config-table.vue';
-import InfoMixins from '../common/info-common.js';
-import ListLoader from "./list-loader.vue";
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch, watchPostEffect, type ComputedRef, type Ref } from "vue";
+import { useRoute } from "vue-router";
+import { Message } from "view-ui-plus";
+import { requestResponse } from "../../api/http";
+import { runtimeConfig } from "../../config/runtime";
+import type { ListFactory_ListConfig_New, TableColumn } from "../../types/list-widget";
+import ConfigTable, { type ConfigField } from "../common/config-table.vue";
 import FastiViewTable from "../common/FastiViewTable.vue";
+import ListLoader from "./list-loader.vue";
+import MoreAttrib from "./list-more-attrib.vue";
 
-/**
- * 内页
- */
-export default defineComponent({
-  components: { ListRenderer, ConfigTable, MoreAttrib, FastiViewTable, ListLoader, FormLoader },
-  mixins: [InfoMixins],
-  data() {
-    let self: any = this;
-
-    return {
-      widgetType: 'LIST',
-      initTableData: [], // 预览用的表格数据
-      rendererColDef: [] as iViewTableColumn[], // 渲染器的列定义
-      selectedTable: {} as SelectedTable,
-      searchFields: [],
-      isShowListModal: false,
-      formListApi: `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/page_no?q_type=FORM`,
-      cfg: {
-        dataBinding: {},
-        page: 1,
-        fields: [],
-      } as ListFactory_ListConfig_New,
-
-      formSelectorCols: [
-        { key: "id", title: "#", width: 60 },
-        { key: "name", title: "名称", minWidth: 80 },
-        { key: "tableName", title: "表名", minWidth: 70 },
-        {
-          key: "apiUrl",
-          title: "接口地址",
-          minWidth: 260,
-          ellipsis: true,
-          tooltip: true,
-        },
-        {
-
-          title: "选择",
-          minWidth: 50,
-          slot: 'action'
-        },
-      ],
-    }
-  },
-
-  methods: {
-    /**
-     * 获取单个数据
-     */
-    getData(): void {
-      this.getDataBase();
-    },
-    /**
-     * 新增
-     */
-    addRow(): void {
-      let row: TableColumn = { isShow: true, title: '', align: 'center', key: '', render: 'raw' };
-      this.addRow_(row);
-    },
-    /**
-     * 保存新增
-     */
-    saveAddRow(): void {
-      this.saveAddRow_('key', 'title');
-    },
-    // @override
-    emptyData(): void {
-      this.name = '';
-      this.cfg = { dataBinding: { url: '' }, page: 1, fields: [] };
-      this.selectedTable = {} as SelectedTable;
-    },
-    /**
-     * 数据库字段转换为表格列配置
-     */
-    fieldsToCfg(selected: SelectedTable | null): void {
-      if (selected)
-        this.selectedTable = selected;
-      const listCfg: ListFactory_ListConfig_New = this.cfg;
-
-      if (selected && selected.fields && selected.fields.length) {
-        listCfg.fields = [];
-        this.datasourceId = selected.datasourceId;
-        this.tableName = selected.tableName;
-        if (selected.datasourceName)
-          this.datasourceName = selected.datasourceName;
-
-        selected.fields.forEach((item: CheckableDataBaseColumnMeta) => fields2Cfg(item, listCfg.fields));
-
-        if (selected.comment)
-          this.name = selected.comment;
-      } else
-        this.$Message.warning('未选择任何字段');
-    },
-    /**
-     * 转换为 Table 的配置
-     */
-    doRenderer(): void {
-      this.isShowPerview = true;
-      this.rendererColDef = [];
-
-      if (this.initTableData.length)
-        this.initTableData = [];
-
-      let listCfg: ListFactory_ListConfig_New = this.cfg;
-      let fields: TableColumn[] = listCfg.fields;
-
-      fields.forEach((item: TableColumn) => { // 转换为 iView 的配置
-        if (item.isShow) {
-          let rendererColDef: iViewTableColumn = { title: item.title, key: item.key, width: item.width, minWidth: item.minWidth, align: item.align };
-          cellRender(rendererColDef, item);
-          this.rendererColDef.push(rendererColDef);
-        }
-      });
-
-      this.$refs.renderer.list.pageNo = 1; // 复位分页
-      this.$refs.renderer.getData(); // 手动加载数据
-    },
-    /**
-     * 显示表单配置
-     */
-    getFormConfig(): string {
-      let cfg: ListFactory_ListConfig_New = this.cfg;
-
-      if (cfg && cfg.bindingFormId)
-        return '#' + (cfg.bindingFormId || "") + " " + (cfg.bindingFormName || '');
-      else
-        return "未绑定";
-    },
-    /**
-     * 选中表单配置之后
-     */
-    onFormSelected({ id, name }): void {
-      // this.$refs.SelectForm.isShowListModal = false;
-      this.isShowListModal = false;
-
-      let cfg: ListFactory_ListConfig_New = this.cfg;
-      cfg.bindingFormId = id;
-      cfg.bindingFormName = name;
-
-      this.$forceUpdate();
-    }
-  }
+const props = defineProps({
+  apiRoot: String, // 原有的接口前缀参数
+  api: String, // 原有的接口地址参数
+  initId: Number, // 编辑时使用的配置 ID
+  initialConfigId: Number, // 新建时用于填充初始配置的记录 ID
 });
+
+const route: ReturnType<typeof useRoute> = useRoute();
+const configApi: ComputedRef<string> = computed(() => `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config`);
+const formListApi: ComputedRef<string> = computed(() => `${configApi.value}/page_no?q_type=FORM`);
+const configTable = useTemplateRef<InstanceType<typeof ConfigTable>>("configTable"); // 新增字段后滚动到表格底部
+const livePreview = useTemplateRef<InstanceType<typeof ListLoader>>("LivePerview"); // 实时预览组件
+const preview = useTemplateRef<InstanceType<typeof ListLoader>>("preview"); // 弹窗预览组件
+const id: Ref<number | null> = ref(null); // 当前列表配置 ID
+const configVersion: Ref<number> = ref(0); // 区分不同配置的加载请求和实时预览
+const name: Ref<string> = ref(""); // 当前列表说明
+const cfg: Ref<ListFactory_ListConfig_New> = ref(newListConfig()); // 正在编辑的列表配置
+const editIndex: Ref<number> = ref(-1); // 正在新增的字段下标
+const isShowListModal: Ref<boolean> = ref(false); // 是否显示表单选择弹窗
+const isShowPerview: Ref<boolean> = ref(false); // 是否显示列表预览弹窗
+
+const formSelectorCols = [
+  { key: "id", title: "#", width: 60 },
+  { key: "name", title: "名称", minWidth: 80 },
+  { key: "tableName", title: "表名", minWidth: 70 },
+  { key: "apiUrl", title: "接口地址", minWidth: 260, ellipsis: true, tooltip: true },
+  { title: "选择", minWidth: 50, slot: "action" },
+];
+
+onMounted(() => switchConfig(route.query.id ?? props.initId, true));
+onBeforeUnmount(() => configVersion.value++);
+watch(() => route.query.id, value => switchConfig(value));
+
+watchPostEffect(() => {
+  if (livePreview.value)
+    livePreview.value.cfg = cfg.value;
+
+  if (isShowPerview.value && preview.value)
+    preview.value.cfg = cfg.value;
+});
+
+function newListConfig(): ListFactory_ListConfig_New {
+  return { dataBinding: { url: "" }, page: 1, fields: [] };
+}
+
+function switchConfig(value: unknown, loadTemplate = false): void {
+  const nextId: number = typeof value === "string" || typeof value === "number" ? Number(value) : 0;
+  configVersion.value++;
+  id.value = Number.isSafeInteger(nextId) && nextId !== 0 ? nextId : null;
+  name.value = "";
+  cfg.value = newListConfig();
+  editIndex.value = -1;
+  isShowPerview.value = false;
+
+  const configId: number | undefined = id.value ?? (loadTemplate ? props.initialConfigId : undefined);
+
+  if (configId)
+    void loadConfig(configId);
+}
+
+async function loadConfig(configId: number): Promise<void> {
+  const version: number = configVersion.value;
+
+  try {
+    const response = await requestResponse<{ name: string; config: ListFactory_ListConfig_New } | null>(`${configApi.value}/${configId}`);
+
+    if (version !== configVersion.value)
+      return;
+
+    if (!response.data) {
+      Message.warning(response.message || "获取配置失败");
+      return;
+    }
+
+    name.value = response.data.name;
+    cfg.value = response.data.config;
+  } catch (error: unknown) {
+    if (version === configVersion.value)
+      Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+async function saveOrUpdate(): Promise<void> {
+  if (!name.value) {
+    Message.error("保存失败。请输入名称");
+
+    return;
+  }
+
+  const version: number = configVersion.value;
+  const isEditing: boolean = Boolean(id.value);
+  const body: ConfigurableWidgetPO = { name: name.value, config: JSON.stringify(cfg.value, null, 1), type: "LIST" };
+
+  if (id.value)
+    body.id = id.value;
+
+  try {
+    const response = await requestResponse<{ newlyId: number }>(configApi.value, {
+      method: isEditing ? "PUT" : "POST",
+      body,
+    });
+
+    if (!response.status) {
+      Message.warning(response.message || "保存失败");
+      return;
+    }
+
+    if (!isEditing && version === configVersion.value)
+      id.value = response.data.newlyId;
+
+    Message.success(isEditing ? "修改成功" : "创建成功");
+  } catch (error: unknown) {
+    Message.error(error instanceof Error ? error.message : "请求失败");
+  }
+}
+
+async function addRow(): Promise<void> {
+  cfg.value.fields.push({ isShow: true, title: "", align: "center", key: "", render: "raw" });
+  editIndex.value = cfg.value.fields.length - 1;
+  await nextTick();
+  const container = configTable.value?.$el.querySelector(".content-panel");
+
+  if (container)
+    container.scrollTop = container.scrollHeight;
+}
+
+function saveAddRow(): void {
+  const field: TableColumn | undefined = cfg.value.fields[editIndex.value];
+
+  if (!field?.key || !field.title) {
+    Message.error("请填写完整内容");
+    return;
+  }
+
+  editIndex.value = -1;
+}
+
+function cancelAddRow(): void {
+  if (editIndex.value === -1)
+    return;
+
+  cfg.value.fields.splice(editIndex.value, 1);
+  editIndex.value = -1;
+}
+
+function asListField(field: ConfigField): TableColumn {
+  return field as TableColumn;
+}
+
+function syncData(fields: ConfigField[]): void {
+  if (editIndex.value !== -1)
+    editIndex.value = fields.indexOf(cfg.value.fields[editIndex.value]);
+
+  cfg.value.fields = fields as TableColumn[];
+}
+
+function fieldsToCfg(selected: SelectedTable | null): void {
+  if (!selected?.fields?.length) {
+    Message.warning("未选择任何字段");
+    return;
+  }
+
+  const fields: TableColumn[] = [];
+  selected.fields.forEach(item => fields2Cfg(item, fields));
+  cfg.value.fields = fields;
+  editIndex.value = -1;
+
+  if (selected.comment)
+    name.value = selected.comment;
+}
+
+function getFormConfig(): string {
+  return cfg.value.bindingFormId ? `#${cfg.value.bindingFormId} ${cfg.value.bindingFormName || ""}` : "未绑定";
+}
+
+function onFormSelected(row: unknown): void {
+  if (!row || typeof row !== "object" || !("id" in row) || !("name" in row))
+    return;
+
+  if (typeof row.name !== "string" || (typeof row.id !== "number" && typeof row.id !== "string"))
+    return;
+
+  const formId: number = Number(row.id);
+
+  if (!Number.isSafeInteger(formId) || formId <= 0)
+    return;
+
+  isShowListModal.value = false;
+  cfg.value.bindingFormId = formId;
+  cfg.value.bindingFormName = row.name;
+}
+
+function perview(): void {
+  isShowPerview.value = true;
+}
 
 /**
  * 智能识别
