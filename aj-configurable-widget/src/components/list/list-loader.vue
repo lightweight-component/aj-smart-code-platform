@@ -29,7 +29,7 @@
                             widgetName_ }}</Button>
                     </div>
                 </div>
-                <Table ref="table" style="clear:both" :columns="list.columns" :data="list.data" :loading="list.loading">
+                <Table stripe ref="table" style="clear:both" :columns="list.columns" :data="list.data" :loading="list.loading">
                     <template v-slot:action="{ row }">
                         <slot name="list_action" :item="row"></slot>
 
@@ -60,6 +60,8 @@
 </template>
 
 <script lang="ts">
+import { h as createVNode } from "vue";
+import RmbPrice from "../component/rmb-price.vue";
 import type { iViewTableColumn, JsonParam, TableColumn } from "../../types/list-widget";
 
 /**
@@ -110,6 +112,20 @@ export function cellRender(rendererColDef: iViewTableColumn, item: TableColumn):
         if (item.render == 'price')
             rendererColDef.render = price;
 
+        if (item.render === 'rmb_price') {
+            rendererColDef.render = (_h: unknown, { row }: { row: Record<string, unknown> }) => {
+                const value: unknown = row[item.key];
+                const cents: unknown = typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+                if (typeof cents !== 'number' || !Number.isSafeInteger(cents))
+                    return '';
+
+                return createVNode(RmbPrice, {
+                    cents, showYuan: item.showYuan, showSymbol: item.showSymbol,
+                    integerOnly: item.integerOnly, useGrouping: item.useGrouping,
+                });
+            };
+        }
+
         if (item.render == 'clk_event' && item.clkEvent)
             try {
                 rendererColDef.render = clk_event(eval(item.clkEvent));
@@ -122,7 +138,7 @@ export function cellRender(rendererColDef: iViewTableColumn, item: TableColumn):
                 rendererColDef.render = eval(item.customRender);
 
             if (!item.isCode && item.customRenderKV)
-                rendererColDef.render = customRender(item.customRenderKV as unknown as JsonParam[]);
+                rendererColDef.render = customRender(item.customRenderKV as unknown as JsonParam[], item.isBorder);
         }
     }
 }
@@ -338,15 +354,39 @@ function price(h: (a: string, b: string) => any, params: any): string {
     return amountInYuan.toFixed(2);
 }
 
-function customRender(arr: JsonParam[]): (h: (a: string, b: any) => any, params: any) => any {
+function customRender(arr: JsonParam[], isBorder?: boolean): (h: (a: string, b: any, c: any) => any, params: any) => any {
     // arr to map
     const map: { [key: string]: any } = {};
-    arr.forEach(item => map[(item.value) + ""] = item.name);
+    arr.forEach(item => map[(item.value) + ""] = item);
 
-    return (h: (a: string, b: any) => any, params: any) => {
+    return (h: (a: string, b: any, c: any) => any, params: any) => {
         const value: string = params.row[params.column.key]; // 取出当前值
+        const _value: any = map[value].name;
+        let style: any = undefined;
 
-        return (value == '0' || value) ? h('span', map[value]) : '';
+        if (isBorder) {
+            style = {
+                style: {
+                    border: '1px solid',
+                    borderColor: 'gray',
+                    padding: '2px 5px',
+                    fontSize: '13px',
+                    color: 'gray',
+                    borderRadius: '4px'
+                }
+            };
+
+            if (map[value]) {
+                const color: string | undefined = map[value].color;
+
+                if (color) {
+                    style.style.borderColor = color;
+                    style.style.color = color;
+                } 
+            }
+        }
+
+        return (value == '0' || value) ? h('span', style, _value) : '';
     };
 }
 </script>
@@ -358,8 +398,8 @@ import { Message } from "view-ui-plus";
 import { requestResponse } from "../../api/http";
 import { runtimeConfig } from "../../config/runtime";
 import type { ListFactory_ListConfig_New } from "../../types/list-widget";
-import FormLoader from "../form/form-loader.vue";
 import { getRealUrl } from "../common/utils";
+import FormLoader from "../form/form-loader.vue";
 
 defineOptions({ name: "ListLoader" });
 
@@ -416,6 +456,7 @@ async function getRemoteColDef(): Promise<void> {
         const response = await requestResponse<{ name: string; config: ListFactory_ListConfig_New }>(
             `${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${configId}`,
         );
+
         if (configId !== colDefId.value)
             return;
 

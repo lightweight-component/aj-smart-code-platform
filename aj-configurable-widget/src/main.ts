@@ -16,6 +16,7 @@ app.use(
       { path: "/", redirect: "/list" },
       { path: "/list", name: "list-management", component: () => import("./components/list/list.vue"), meta: { title: "列表管理" } },
       { path: "/form", name: "form-management", component: () => import("./components/form/list.vue"), meta: { title: "表单管理" } },
+      { path: "/components", name: "component-demo", component: () => import("./component-demo.vue"), meta: { title: "组件演示" } },
       {
         path: "/list-info",
         name: "list-info",

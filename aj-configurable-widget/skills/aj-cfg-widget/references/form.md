@@ -1,0 +1,52 @@
+# 表单
+
+## 加载与保存
+
+```vue
+<script setup lang="ts">
+import { FormLoader } from '@ajax-js/configurable-widget'
+</script>
+
+<template>
+  <FormLoader :id="101" />
+</template>
+```
+
+101 是表单配置 ID。挂载时读取 route.query.id 作为业务记录 ID。新建页省略该查询参数，编辑页例如 /product/edit?id=8。复用同一页面切换记录时，可用路由作为 key 重新挂载，或通过组件 ref 写入 entityId 后调用 load()。load(true) 为只读，loadInfo() 按已加载配置重新取记录。status 为 0 查看、1 新增、2 编辑。隐藏内置按钮用 :is-show-btns="false"，自定义按钮可通过 ref 调用 create()、update()、goBack()。
+
+当前 FormLoader 使用 infoApi。GET /product/8 回填 data 对象，POST /product 创建，PUT /product 更新。创建前移除 id。不要仅配置 createApi 和 editApi 就假设会分别请求这些地址。提交时表单键由 camelCase 转为 snake_case，移除 creator、creatorId、createDate、updater、updaterId、updateDate。JSON 编辑器内部键名保留原样。若消费项目使用旧版，核对实际提交载荷。
+
+## 表单配置示例
+
+```json
+{
+  "infoApi": "/product",
+  "labelWidth": 110,
+  "fields": [
+    {"name":"name","label":"商品名","isShow":true,"uiType":1,"uiLayout":1,"isNull":true,"length":80},
+    {"name":"price","label":"售价","isShow":true,"uiType":23,"uiLayout":2,"ext_attribs":{"inputInCents":true,"showYuan":true}},
+    {"name":"enabled","label":"启用","isShow":true,"uiType":7,"uiLayout":2},
+    {"name":"category","label":"分类","isShow":true,"uiType":2,"uiLayout":1,"ext_attribs":{"candidateData":[{"name":"普通","value":1},{"name":"特殊","value":2}]}},
+    {"name":"settings","label":"设置","isShow":true,"uiType":24,"uiLayout":1}
+  ]
+}
+```
+
+- name 对应回填对象的属性，label 为标题，comment 可用作提示。显式设置 isShow 和 uiLayout。布局 1、2、3 分别占整行、半行、三分之一行。相同布局尽量连续排满，剩余半行或三分之一行会被收集到末尾。
+- **isNull 为布尔 true 表示必填**。文本最大长度取 dataWidth ?? length，编辑器保存 length。正整数才启用，按 Unicode 码点计数，一个普通汉字算一个。只读模式跳过规则。
+- 下拉、单选、复选的静态候选项见示例。接口候选用 ext_attribs 配置 type 为数字 1、api 为可直接请求的 URL、keyField 为显示字段、valueField 为值字段。请求直接使用 api，响应 data 可为数组或带 list 的对象。匹配时区分数字和字符串。
+- Switch 兼容布尔值、数字 0/1、字符串 "0"/"1" 和 "true"/"false"，切换后按原类型写回，空值首次切换产生布尔值。检查接口类型时同时验证开与关。
+
+## uiType 对照
+
+| 编号 | 当前控件 |
+| --- | --- |
+| 1、6、11、12、18 | 文本、多行文本、数字输入、邮箱、密码 |
+| 2、3、4、7 | 下拉、单选、复选组、开关 |
+| 5、10 | 日期、区间滑块 |
+| 9、17 | 文件上传（ext_attribs.uploadUrl）、图片预览 |
+| 15、19 | 性别、实体状态 |
+| 21、22 | 格式化日期时间、数据字典树（ext_attribs.dataDictId） |
+| 23、24 | [人民币输入、JSON 编辑器](controls.md) |
+
+不要只按编辑器下拉标签推断实际支持。当前 8 只在查看模式渲染 HTML，避免使用不可信 HTML。18 实际为密码。配置新类型前核对 item-render.vue 中的实现。

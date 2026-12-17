@@ -6,6 +6,7 @@
     <span v-if="status === 0">
       <span v-if="item.uiType == 8" v-html="data[item.name]" class="html-content"></span>
       <span v-else-if="item.uiType == 6" style="word-wrap: break-word;">{{ data[item.name] }}</span>
+      <JsonEditor v-else-if="item.uiType == 24" :model-value="data[item.name]" readonly />
       <span v-else-if="item.uiType == 21">{{ formattedDate }}</span>
       <span v-else>{{ data[item.name] }}</span>
     </span>
@@ -17,6 +18,8 @@
 
       <Input v-if="item.uiType == 6" type="textarea" v-model="data[item.name]" :placeholder="item.comment"
         style="width:100%;" />
+
+      <JsonEditor v-if="item.uiType == 24" ref="jsonEditor" v-model="data[item.name]" />
 
       <!-- <HtmlEditor v-if="item.uiType == 8" :v-model="data[item.name]" @on-change="data[item.name] = $event" :is-ionicons="true" style="height:360px;"></HtmlEditor> -->
 
@@ -35,7 +38,7 @@
       <Slider v-if="item.uiType == 10" v-model="data[item.name]" range />
 
       <span v-if="item.uiType == 7">
-        <i-Switch v-model="data[item.name]" size="middle" /> &nbsp;
+        <i-Switch v-model="switchValue" size="default" /> &nbsp;
         <Tooltip v-if="item.comment" :content="item.comment" placement="right"><i
             class="ivu-icon ivu-icon-ios-help-circle-outline" /></Tooltip>
       </span>
@@ -102,12 +105,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type ComputedRef, type Ref } from "vue";
+import { computed, onMounted, ref, watch, type ComputedRef, type Ref, type WritableComputedRef } from "vue";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../../api/http";
 import { runtimeConfig } from "../../../config/runtime";
 import type { CandidateOption } from "../../../types/candidate-data";
 import RmbPriceInput from "../../component/rmb-price-input.vue";
+import JsonEditor from "../../component/json-editor.vue";
 import { formatDate } from "../../common/utils";
 import FileUpload from "../widgets/file-upload.vue";
 
@@ -133,9 +137,31 @@ const props = defineProps({
 
 const dataDictData: Ref<Array<Record<string, unknown> & { name: string }>> = ref([]); // 树形数据字典
 const remoteCandidateOptions: Ref<CandidateOption[]> = ref([]); // 接口返回的候选项
+const jsonEditor: Ref<{ pending: boolean } | null> = ref(null); // 校验尚未写回表单的 JSON 草稿
+
 const priceValue: ComputedRef<string> = computed(() => {
   const value: unknown = props.data[props.item.name];
   return typeof value === "string" || typeof value === "number" ? String(value) : "";
+});
+
+// Switch 只接收布尔值，写回时保留接口原有的值类型。
+const switchValue: WritableComputedRef<boolean> = computed({
+  get(): boolean {
+    const value: unknown = props.data[props.item.name];
+    return value === true || value === 1 || value === "1" || value === "true";
+  },
+  set(checked: boolean): void {
+    const name: string = props.item.name;
+    const value: unknown = props.data[name];
+    if (typeof value === "number")
+      props.data[name] = Number(checked);
+    else if (value === "0" || value === "1")
+      props.data[name] = checked ? "1" : "0";
+    else if (value === "true" || value === "false")
+      props.data[name] = String(checked);
+    else
+      props.data[name] = checked;
+  },
 });
 
 const validationRules: ComputedRef<FieldValidationRule[]> = computed(() => {
@@ -144,6 +170,13 @@ const validationRules: ComputedRef<FieldValidationRule[]> = computed(() => {
 
   const rules: FieldValidationRule[] = [];
   const label: string = props.item.label || props.item.name;
+
+  if (props.item.uiType == 24) {
+    rules.push({
+      message: `${label}的 JSON 尚未写回，请校验并修正格式或类型`,
+      validator: () => !jsonEditor.value?.pending,
+    });
+  }
 
   if (props.item.isNull === true) {
     rules.push({

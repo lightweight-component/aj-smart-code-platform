@@ -32,6 +32,7 @@
           <Option value="stat">实体状态</Option>
           <Option value="boolean_value">是否属性</Option>
           <Option value="price">价格</Option>
+          <Option value="rmb_price">人民币价格</Option>
           <Option value="render">自定义渲染函数</Option>
           <Option value="clk_event">自定义点击事件</Option>
         </Select>

@@ -9,6 +9,9 @@
         <RouterLink to="/form" class="menu-item" active-class="is-active">
           <Icon type="ios-paper-outline" size="20" />表单管理
         </RouterLink>
+        <RouterLink to="/components" class="menu-item" active-class="is-active">
+          <Icon type="ios-apps-outline" size="20" />组件演示
+        </RouterLink>
       </nav>
     </aside>
     <main class="admin-main">

@@ -82,6 +82,7 @@
             <Option :value="11">数字输入框 Number</Option>
             <Option :value="23">价格输入框 RMB</Option>
             <Option :value="6">多行文本框 Textarea</Option>
+            <Option :value="24">JSON 编辑器</Option>
             <Option :value="2">下拉列表 Select</Option>
             <Option :value="3">单选框 Radio</Option>
             <Option :value="4">多选框 Checkbox</Option>

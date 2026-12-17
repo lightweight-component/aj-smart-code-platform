@@ -1,6 +1,6 @@
 {
   "name": "@ajax-js/configurable-widget",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": false,
   "description": "Configurable Vue 3 components for quickly building data tables and forms with View UI Plus.",
   "type": "module",
@@ -11,7 +11,7 @@
     },
     "./style.css": "./target/npm/style.css"
   },
-  "files": ["target/npm"],
+  "files": ["target/npm", "skills/aj-cfg-widget"],
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",

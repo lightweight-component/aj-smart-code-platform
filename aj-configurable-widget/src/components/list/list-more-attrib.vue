@@ -1,5 +1,13 @@
 <template>
   <Form :label-width="120" style="padding:0 10% 0 0">
+    <FormItem label="人民币价格" v-if="row.render === 'rmb_price'">
+      <div>原始金额以分为单位，按元显示。</div>
+      <Checkbox :model-value="row.showYuan ?? true" @update:model-value="row.showYuan = $event">显示「元」</Checkbox>
+      <Checkbox v-model="row.showSymbol">显示「￥」</Checkbox>
+      <Checkbox v-model="row.integerOnly">只显示整数元</Checkbox>
+      <Checkbox v-model="row.useGrouping">千位分隔</Checkbox>
+    </FormItem>
+
     <FormItem label="自定义渲染" v-if="row.render == 'render'">
 
       <!--  <Radio v-model="row.isCode" value="false">自定义键值对</Radio> -->
@@ -37,6 +45,10 @@
       </label>
 
       <Input type="textarea" v-model="row.customRender" :rows="5" :disabled="!row.isCode" />
+
+      <label>
+        <Switch v-model="row.isBorder" /> 边框样式
+      </label>
     </FormItem>
 
     <FormItem label="自定义点击事件" v-if="row.render == 'clk_event'">
@@ -48,6 +60,7 @@
 <script setup lang="ts">
 import { nextTick, useTemplateRef, type PropType } from "vue";
 import type { TableColumn } from "../../types/list-widget";
+import { Switch } from "view-ui-plus";
 
 const props = defineProps({
   row: { type: Object as PropType<Partial<TableColumn>>, default: () => ({}) }, // 当前正在编辑的列配置

@@ -138,7 +138,8 @@ function getSaveData(): Record<string, unknown> {
   delete data.updaterId;
   delete data.updateDate;
 
-  return camelToSnake(data);
+  const jsonFields: Set<string> = new Set(cfg.value.fields?.filter(field => field.uiType == 24).map(field => field.name));
+  return camelToSnake(data, jsonFields);
 }
 
 async function loadInfo(): Promise<void> {
@@ -172,7 +173,7 @@ defineExpose({ formId, entityId, cfg, status, load, loadInfo, create, update, go
  * @param obj - 输入的源对象
  * @returns 返回一个键为下划线风格的新对象
  */
-function camelToSnake(obj: any): any {
+function camelToSnake(obj: any, jsonFields?: Set<string>): any {
   // 1. 处理 null 或 undefined 的情况
   if (obj === null || obj === undefined)
     return obj;
@@ -193,8 +194,8 @@ function camelToSnake(obj: any): any {
     // 5. 将当前键从驼峰转换为下划线
     const snakeKey: string = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
 
-    // 6. 递归处理值，确保嵌套的对象和数组也被转换
-    result[snakeKey] = camelToSnake(value);
+    // JSON 编辑器内的键名由用户定义，只转换外层表单字段名。
+    result[snakeKey] = jsonFields?.has(key) ? value : camelToSnake(value);
   }
 
   return result;
