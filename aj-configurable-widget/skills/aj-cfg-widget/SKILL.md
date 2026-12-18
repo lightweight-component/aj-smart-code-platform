@@ -10,7 +10,7 @@ description: 在 Vue 3 项目中使用或排查 @ajax-js/configurable-widget（a
 按任务读取相应参考：
 
 - [列表接入与列配置](references/list.md) 包含工具栏、行操作、CSV、路由与分页。
-- [表单接入与字段配置](references/form.md) 包含布局、校验、控件编号和保存约定。
+- [表单接入与字段配置](references/form.md) 包含布局、校验、控件编号、保存约定，以及用 FormLoader 的 useRouteId 和 @created 实现弹窗新增与回填。
 - [人民币与 JSON 组件](references/controls.md) 包含独立组件、表单和列表中的类型转换。
 
 ## 接入入口

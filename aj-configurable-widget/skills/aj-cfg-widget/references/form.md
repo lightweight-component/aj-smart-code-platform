@@ -16,6 +16,39 @@ import { FormLoader } from '@ajax-js/configurable-widget'
 
 当前 FormLoader 使用 infoApi。GET /product/8 回填 data 对象，POST /product 创建，PUT /product 更新。创建前移除 id。不要仅配置 createApi 和 editApi 就假设会分别请求这些地址。提交时表单键由 camelCase 转为 snake_case，移除 creator、creatorId、createDate、updater、updaterId、updateDate。JSON 编辑器内部键名保留原样。若消费项目使用旧版，核对实际提交载荷。
 
+## 弹窗新增并回填宿主表单
+
+FormLoader 的 `useRouteId` 默认为 `true`。在已有记录的编辑页现场新增关联记录时，传入 `:use-route-id="false"`，让组件挂载时忽略宿主 URL 的 `?id=8`。保留冒号以传入布尔值。该属性不影响表单配置 ID，也不清空已有实例的数据。用 `v-if` 在每次打开弹窗时创建新实例。
+
+```vue
+<script setup lang="ts">
+import { ref, type Ref } from 'vue'
+import { FormLoader } from '@ajax-js/configurable-widget'
+
+const visible: Ref<boolean> = ref(false)
+const customerId: Ref<number | string> = ref('')
+const customerName: Ref<string> = ref('')
+
+function onCreated(newlyId: number | string, entity: Record<string, unknown>): void {
+  customerId.value = newlyId
+  customerName.value = String(entity.name ?? '')
+  visible.value = false
+}
+</script>
+
+<template>
+  <Input v-model="customerName" readonly style="width: 200px" />
+  <Button icon="md-add" @click="visible = true">添加客户</Button>
+  <Modal v-model="visible" title="新增客户" footer-hide>
+    <FormLoader v-if="visible" :id="101" :use-route-id="false" @created="onCreated" />
+  </Modal>
+</template>
+```
+
+- 将 101 替换成客户表单配置 ID，将 entity.name 换成实际名称字段。将 customerId 绑定到宿主表单的关联字段。弹窗由调用方关闭。
+- 直接在 FormLoader 上监听 `@created="onCreated"`。回调按顺序接收两个独立参数。第一个是 `response.data.newlyId`（安全整数或非空白字符串），保留原类型。第二个是提交时的表单数据快照，使用前端字段名，且 `entity.id === newlyId`。如需服务端生成的其他字段，按 ID 另查详情。
+- POST 成功且 ID 有效时，组件先回填 entityId 和表单 id，切换到编辑模式，再触发事件。校验失败、请求失败或 PUT 更新均不触发。创建成功但 ID 无效时会提示并进入只读模式，避免重复创建。
+
 ## 表单配置示例
 
 ```json

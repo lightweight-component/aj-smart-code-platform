@@ -23,9 +23,14 @@ defineOptions({ name: "FormLoader" });
 
 const props = defineProps({
   id: Number, // 表单配置 ID
+  useRouteId: { type: Boolean, default: true }, // 独立新增弹窗可关闭，避免读取宿主页面的记录 ID
   isShowInfoBtn: { type: Boolean, default: false }, // 是否显示按记录 ID 加载的调试控件
   isShowBtns: { type: Boolean, default: true }, // 是否显示表单操作按钮
 });
+
+const emit = defineEmits<{
+  created: [newlyId: number | string, entity: Record<string, unknown> & { id: number | string }]; // 创建成功后返回 ID 和提交时的实体快照
+}>();
 
 const instance = getCurrentInstance()?.proxy; // 返回时优先关闭所在的弹窗
 const route: ReturnType<typeof useRoute> = useRoute();
@@ -37,7 +42,7 @@ const cfg: Ref<Partial<FormFactory_Config> & { infoApi?: string }> = ref({ field
 const status: Ref<0 | 1 | 2> = ref(1); // 0=查看，1=新增，2=修改
 
 onMounted(() => {
-  if (route.query.id)
+  if (props.useRouteId && route.query.id)
     entityId.value = Number(route.query.id);
 
   if (formId.value)
@@ -100,13 +105,14 @@ async function save(method: "POST" | "PUT"): Promise<void> {
   if (!form || !await form.validate())
     return;
 
-  const body: Record<string, unknown> = getSaveData();
-
-  if (method === "POST")
-    delete body.id;
-
   try {
-    const response = await requestResponse(getRealUrl(api), { method, body });
+    const body: Record<string, unknown> = getSaveData();
+    // 在发起请求前保留前端字段名，避免等待响应期间的编辑改变事件参数。
+    const submitted: Record<string, unknown> = method === "POST" ? JSON.parse(JSON.stringify(form.data)) : {};
+    if (method === "POST")
+      delete body.id;
+
+    const response = await requestResponse<{ newlyId?: number | string }>(getRealUrl(api), { method, body });
 
     if (!response.status) {
       Message.error(response.message || "失败，原因未知！");
@@ -114,7 +120,18 @@ async function save(method: "POST" | "PUT"): Promise<void> {
     }
 
     if (method === "POST") {
+      const newlyId = response.data?.newlyId;
+      if (!(typeof newlyId === "number" && Number.isSafeInteger(newlyId)) &&
+          !(typeof newlyId === "string" && newlyId.trim())) {
+        status.value = 0;
+        Message.warning("创建成功，但未收到有效的记录 ID，请从列表重新打开记录。");
+        return;
+      }
+
+      entityId.value = newlyId;
+      form.data.id = newlyId;
       status.value = 2;
+      emit("created", newlyId, { ...submitted, id: newlyId });
       Message.success("创建成功");
     } else
       Message.success("保存成功");
