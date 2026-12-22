@@ -1,6 +1,6 @@
 ---
 name: aj-cfg-widget
-description: 在 Vue 3 项目中使用或排查 @ajax-js/configurable-widget（aj-configurable-widget、aj-cfg-widget）。适用于 ListLoader、FormLoader 接入，列表和表单 JSON 配置、渲染器、工具栏与编辑跳转，以及 RmbPrice、RmbPriceInput 和 JsonEditor 的绑定。仅在项目已使用该库或用户指定该库时采用。
+description: 在 Vue 3 项目中使用或排查 @ajax-js/configurable-widget（aj-configurable-widget、aj-cfg-widget）。适用于 ListLoader、FormLoader 接入，列表和表单 JSON 配置、渲染器、customPicker 自定义选择器、工具栏与编辑跳转，以及 RmbPrice、RmbPriceInput 和 JsonEditor 的绑定。仅在项目已使用该库或用户指定该库时采用。
 ---
 
 # AJ 可配置组件
@@ -11,6 +11,7 @@ description: 在 Vue 3 项目中使用或排查 @ajax-js/configurable-widget（a
 
 - [列表接入与列配置](references/list.md) 包含工具栏、行操作、CSV、路由与分页。
 - [表单接入与字段配置](references/form.md) 包含布局、校验、控件编号、保存约定，以及用 FormLoader 的 useRouteId 和 @created 实现弹窗新增与回填。
+- [自定义选择器](references/custom-picker.md) 用于 uiType 26，通过 #customPicker 选择关联记录、显示名称并保存 ID。
 - [人民币与 JSON 组件](references/controls.md) 包含独立组件、表单和列表中的类型转换。
 
 ## 接入入口

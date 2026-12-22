@@ -7,7 +7,9 @@
       <span v-if="item.uiType == 8" v-html="data[item.name]" class="html-content"></span>
       <span v-else-if="item.uiType == 6" style="word-wrap: break-word;">{{ data[item.name] }}</span>
       <JsonEditor v-else-if="item.uiType == 24" :model-value="data[item.name]" readonly />
-      <span v-else-if="item.uiType == 21">{{ formattedDate }}</span>
+      <CustomPicker v-else-if="item.uiType == 26" :field="item" :data="data" readonly />
+      <span v-else-if="item.uiType == 5 || item.uiType == 21">{{ formattedDate }}</span>
+      <span v-else-if="item.uiType == 19">{{ entityStatusLabel }}</span>
       <span v-else>{{ data[item.name] }}</span>
     </span>
 
@@ -66,23 +68,17 @@
       </RadioGroup>
 
       <RadioGroup v-if="item.uiType == 19" v-model="data[item.name]">
-        <Radio :label="-1">
-          <span>草稿</span>
-        </Radio>
-        <Radio :label="0">
-          <span>正常</span>
-        </Radio>
-        <Radio :label="1">
-          <span>已删除</span>
-        </Radio>
-        <Radio :label="2">
-          <span>已禁用</span>
+        <Radio v-for="option in entityStatuses" :key="option.value" :label="option.value">
+          <span>{{ option.name }}</span>
         </Radio>
       </RadioGroup>
 
       <span v-if="item.uiType == 21">{{ formattedDate }}</span>
 
       <TreeSelect v-if="item.uiType == 22" v-model="data[item.name]" :data="dataDictData" />
+      <CustomPicker v-if="item.uiType == 26" :field="item" :data="data" />
+      <RemoteTreeSelect v-if="item.uiType == 25" v-model="data[item.name]" :api="item.ext_attribs?.treeApi"
+        :disabled="item.ext_attribs?.disabled || item.ext_attribs?.isReadonly" />
 
       <div v-if="item.uiType == 17">
         <img :src="data[item.name]" alt="图片" style="max-width: 90%;">
@@ -105,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, type ComputedRef, type Ref, type WritableComputedRef } from "vue";
+import { computed, onMounted, ref, watch, type ComputedRef, type PropType, type Ref, type WritableComputedRef } from "vue";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../../api/http";
 import { runtimeConfig } from "../../../config/runtime";
@@ -114,6 +110,8 @@ import RmbPriceInput from "../../component/rmb-price-input.vue";
 import JsonEditor from "../../component/json-editor.vue";
 import { formatDate } from "../../common/utils";
 import FileUpload from "../widgets/file-upload.vue";
+import RemoteTreeSelect from "../widgets/remote-tree-select.vue";
+import CustomPicker from "../widgets/custom-picker.vue";
 
 type CandidateRow = Record<string, unknown>;
 
@@ -130,7 +128,7 @@ interface CandidateApiConfig {
 }
 
 const props = defineProps({
-  item: { type: Object, required: true }, // 当前字段的渲染和校验配置
+  item: { type: Object as PropType<FormFactory_ItemConfig & { dataWidth?: number }>, required: true }, // 当前字段的渲染和校验配置
   data: { type: Object, required: true }, // 与外层 Form 共用的表单数据
   status: Number, // 0=查看，1=新增，2=修改
 });
@@ -224,13 +222,29 @@ const candidateApiConfig: ComputedRef<CandidateApiConfig | null> = computed(() =
   return api && keyField && valueField ? { api, keyField, valueField } : null;
 });
 
+const entityStatuses: readonly CandidateOption[] = [
+  { value: -1, name: "草稿" },
+  { value: 0, name: "正常" },
+  { value: 1, name: "已删除" },
+  { value: 2, name: "已禁用" },
+];
+
+const entityStatusLabel: ComputedRef<string> = computed(() => {
+  const value: string = String(props.data[props.item.name] ?? "");
+  return entityStatuses.find(option => String(option.value) === value)?.name ?? value;
+});
+
 const formattedDate: ComputedRef<string> = computed(() => {
   const value = props.data[props.item.name];
   if (value == null || value === "")
     return "";
 
+  const dateOnly: boolean = Number(props.item.uiType) === 5;
+  if (dateOnly && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value))
+    return value;
+
   const date: Date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : formatDate.call(date, "yyyy-MM-dd hh:mm:ss");
+  return Number.isNaN(date.getTime()) ? String(value) : formatDate.call(date, dateOnly ? "yyyy-MM-dd" : "yyyy-MM-dd hh:mm:ss");
 });
 
 watch(candidateApiConfig, async (config, _previous, onCleanup) => {

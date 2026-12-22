@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -153,6 +154,7 @@ public class FastCrudService implements FastCrudController {
      * <pre>
      *  ?q_name=张三&amp;q_age=18&amp;q_sex=1&amp;ql_address=上海&amp;lo=and // 默认是 OR 关系
      * </pre>
+     * 空字段名和空白值会被忽略；同一 ql_ 参数的多个有效值以 OR 组合为一组 LIKE 条件。
      *
      * @param request 请求对象
      * @return SQL Where 语句
@@ -160,9 +162,12 @@ public class FastCrudService implements FastCrudController {
     public static String getWhereClause(HttpServletRequest request) {
         Map<String, String[]> parameters = request.getParameterMap();
 
-        if (request.getAttribute(SQL_WHERE_CLAUSE) != null) {
-            Map<String, String[]> sqlWhereClause = (Map<String, String[]>) request.getAttribute("SQL_WHERE_CLAUSE");
-            parameters.putAll(sqlWhereClause);
+        Object extraFilters = request.getAttribute(SQL_WHERE_CLAUSE);
+
+        if (extraFilters != null) {
+            // Servlet 参数 Map 不可修改；同名参数仍由附加条件覆盖。
+            parameters = new LinkedHashMap<>(parameters);
+            parameters.putAll((Map<String, String[]>) extraFilters);
         }
 
         List<String> arr = new ArrayList<>();
@@ -174,45 +179,40 @@ public class FastCrudService implements FastCrudController {
             if (!isQuery && !isQueryLike)// 跳过不符合条件的参数
                 continue;
 
-            StringBuilder pair = new StringBuilder();
+            String fieldName = parameterName.substring(isQueryLike ? 3 : 2);
             String[] parameterValues = parameters.get(parameterName);
-            String fieldName = parameterName.substring(isQueryLike ? 3 : 2);  // 构建 SQL 查询
-            Utils.escapeSqlInjection(fieldName);
 
-//            whereClause.append(" OR ");
-            pair.append(fieldName);
+            if (fieldName.isBlank() || parameterValues == null)
+                continue;
 
-            // 处理单值参数
-            if (parameterValues.length == 1) {
-                String value = Utils.escapeSqlInjection(parameterValues[0]).trim();
+            List<String> values = new ArrayList<>();
 
-                if (isQuery) {
-                    pair.append(" = ");
-                    pair.append("'").append(value).append("'");
+            for (String parameterValue : parameterValues) {
+                if (parameterValue != null && !parameterValue.isBlank()) {
+                    String value = Utils.escapeSqlInjection(parameterValue.strip());
+
+                    if (!value.isBlank())
+                        values.add(value);
                 }
-
-                if (isQueryLike) {
-                    pair.append(" LIKE ");
-                    pair.append("'%").append(value).append("%'");
-                }
-            } else {
-                // 处理数组参数
-                pair.append(" IN (");
-
-                if (parameterValues.length > 0) {
-                    for (String parameterValue : parameterValues) {
-                        pair.append("'");
-                        pair.append(Utils.escapeSqlInjection(parameterValue).trim());
-                        pair.append("',");
-                    }
-
-                    pair.deleteCharAt(pair.length() - 1);
-                }
-
-                pair.append(")");
             }
 
-            arr.add(pair.toString());
+            if (values.isEmpty())
+                continue;
+
+            Utils.escapeSqlInjection(fieldName);
+
+            if (isQueryLike) {
+                List<String> likeConditions = new ArrayList<>();
+
+                for (String value : values)
+                    likeConditions.add(fieldName + " LIKE '%" + value + "%'");
+
+                arr.add(likeConditions.size() == 1 ? likeConditions.get(0) : "(" + String.join(" OR ", likeConditions) + ")");
+            } else if (values.size() == 1) {
+                arr.add(fieldName + " = '" + values.get(0) + "'");
+            } else {
+                arr.add(fieldName + " IN ('" + String.join("','", values) + "')");
+            }
         }
 
         if (arr.isEmpty())

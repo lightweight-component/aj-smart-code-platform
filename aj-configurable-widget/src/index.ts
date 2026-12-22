@@ -17,3 +17,5 @@ export const RmbPrice: typeof RmbPriceComponent = RmbPriceComponent;
 
 /** 人民币价格输入框。始终按元显示和编辑，可配置绑定值以分为单位。 */
 export const RmbPriceInput: typeof RmbPriceInputComponent = RmbPriceInputComponent;
+
+export type { CustomPickerContext, CustomPickerField, CustomPickerOptions, PickerResult } from "./components/form/widgets/custom-picker";

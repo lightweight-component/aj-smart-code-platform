@@ -81,5 +81,7 @@ function onCreated(newlyId: number | string, entity: Record<string, unknown>): v
 | 15、19 | 性别、实体状态 |
 | 21、22 | 格式化日期时间、数据字典树（ext_attribs.dataDictId） |
 | 23、24 | [人民币输入、JSON 编辑器](controls.md) |
+| 25 | 下拉树选择 TreeSelect，树状数据接口填在 ext_attribs.treeApi |
+| 26 | [自定义选择器 CustomPicker](custom-picker.md)，由业务页面提供弹窗内容 |
 
 不要只按编辑器下拉标签推断实际支持。当前 8 只在查看模式渲染 HTML，避免使用不可信 HTML。18 实际为密码。配置新类型前核对 item-render.vue 中的实现。

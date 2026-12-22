@@ -53,6 +53,41 @@ const routes = [
 
 Vue、Vue Router 和 View UI Plus 由接入应用提供，并在包中声明为 `peerDependencies`。组件库构建将第三方依赖保留为外部引用。
 
+## 自定义选择器
+
+在表单详情中选择「自定义选择器」，通过「更多」配置选择器标识和外显名称字段。例如，以下字段使用用户选择器，关联 ID 存入 `userId`，名称回填到 `userName`。
+
+```json
+{
+  "name": "userId", "label": "业务员", "uiType": 26, "uiLayout": 1, "isShow": true,
+  "ext_attribs": {
+    "pickerKey": "user", "displayField": "userName",
+    "pickerTitle": "选择用户", "pickerWidth": 800,
+    "clearable": true, "saveDisplayField": false
+  }
+}
+```
+
+`FormLoader` 负责弹窗，调用方通过 `#customPicker` 提供弹窗内容。以下示例用按钮模拟一条候选记录，可替换成业务项目的用户列表。
+
+```vue
+<FormLoader :id="201">
+  <template #customPicker="{ pickerKey, value, select, close }">
+    <button v-if="pickerKey === 'user'" type="button"
+      @click="select({ value: 1001, label: '张三' })">
+      张三 {{ value === 1001 ? '（已选）' : '' }}
+    </button>
+    <button type="button" @click="close()">取消</button>
+  </template>
+</FormLoader>
+```
+
+在 `ListLoader` 的内置弹窗或内嵌表单中，把相同的模板放入 `<ListLoader :id="101">` 即可。跳转到独立编辑页时，在目标页的 `FormLoader` 上提供插槽。
+
+- 插槽还提供 `field`（当前字段）、`label`（外显文字）和 `data`（只读表单数据）。未配置 `pickerKey` 时使用字段名。选择后自动关闭，取消时保留原值。
+- 详情接口返回 `userName` 时可直接回显，缺少名称时显示 ID。未配置外显字段时，选中名称仅临时显示。清空会同时清除 ID 和名称。必填校验以 ID 为准。
+- 默认只提交关联 ID，沿用表单的下划线命名规则。若要提交名称，打开「提交外显名称」。已独立配置为表单字段的名称仍按业务字段提交。
+
 ## 本地开发与构建
 
 ```sh

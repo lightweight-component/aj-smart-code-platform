@@ -65,7 +65,12 @@ export default defineComponent({
 
             const rows: VNode[] = children.map(columns => h(Row, null, { default: () => columns }));
             
-            return h(Form, { ref: form, model: data.value, "label-width": props.cfg.labelWidth || 110 }, { default: () => rows });
+            return h(Form, {
+                ref: form,
+                model: data.value,
+                labelWidth: props.cfg.labelWidth || 110,
+                labelColon: props.status === 0,
+            }, { default: () => rows });
         };
     },
 });

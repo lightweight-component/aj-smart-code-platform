@@ -92,6 +92,32 @@
       </Col>
     </Row>
 
+    <template v-if="row.uiType == 26">
+      <FormItem label="选择器标识">
+        <Input v-model="extAttribs.pickerKey" :placeholder="'默认使用字段名 ' + row.name" />
+      </FormItem>
+      <FormItem label="外显名称字段">
+        <Input v-model="extAttribs.displayField" placeholder="如 userName，保存 ID 的字段仍为当前字段" />
+      </FormItem>
+      <FormItem label="弹窗标题">
+        <Input v-model="extAttribs.pickerTitle" :placeholder="'选择' + row.label" />
+      </FormItem>
+      <FormItem label="弹窗宽度">
+        <InputNumber v-model="extAttribs.pickerWidth" :min="1" placeholder="800" /> px
+      </FormItem>
+      <FormItem label="允许清空">
+        <i-Switch :model-value="extAttribs.clearable ?? true" @update:model-value="extAttribs.clearable = $event" />
+      </FormItem>
+      <FormItem label="提交外显名称">
+        <i-Switch v-model="extAttribs.saveDisplayField" />
+      </FormItem>
+    </template>
+
+    <FormItem v-if="row.uiType == 25" label="树状数据接口">
+      <Input v-model="extAttribs.treeApi" placeholder="例如 /api/category/tree" clearable />
+      <div>节点使用 title、value 或 name、id，子节点放在 children 中。</div>
+    </FormItem>
+
     <Row v-if="row.uiType == 22">
       <Col span="12">
       <FormItem label="数据字典父 id">

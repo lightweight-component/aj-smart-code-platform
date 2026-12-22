@@ -1,5 +1,12 @@
 <template>
   <FromRenderer ref="renderer" :cfg="cfg" :status="status" />
+  <Modal v-if="picker" :model-value="true" footer-hide transfer
+    :title="picker.field.ext_attribs?.pickerTitle || '选择' + picker.field.label"
+    :width="picker.field.ext_attribs?.pickerWidth || 800" @on-cancel="picker.close">
+    <slot name="customPicker" v-bind="picker">
+      <p>请通过 #customPicker 插槽提供选择器（{{ picker.pickerKey }}）。</p>
+    </slot>
+  </Modal>
   <div class="btns" v-if="isShowBtns">
     <span v-if="isShowInfoBtn">
       <Input style="width:50px" v-model="entityId" /> <Button style="width:90px" @click="loadInfo">加载</Button>
@@ -11,13 +18,14 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, onMounted, ref, useTemplateRef, type Ref } from "vue";
+import { getCurrentInstance, onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Ref, type ShallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../api/http";
 import { runtimeConfig } from "../../config/runtime";
 import { getRealUrl, formatDate } from "../common/utils";
 import FromRenderer from "./renderer/form-factory-renderer.vue";
+import { displayKey, openPickerKey, type CustomPickerContext } from "./widgets/custom-picker";
 
 defineOptions({ name: "FormLoader" });
 
@@ -40,6 +48,27 @@ const formId: Ref<number> = ref(props.id || 0); // 当前表单配置 ID
 const entityId: Ref<number | string> = ref(0); // 当前记录 ID，调试输入框可传入文本
 const cfg: Ref<Partial<FormFactory_Config> & { infoApi?: string }> = ref({ fields: [] }); // 当前表单定义
 const status: Ref<0 | 1 | 2> = ref(1); // 0=查看，1=新增，2=修改
+const picker: ShallowRef<CustomPickerContext | null> = shallowRef(null); // 当前弹窗对应的选择器
+
+provide(openPickerKey, request => {
+  const context: CustomPickerContext = {
+    ...request,
+    select(result) {
+      // 忽略已关闭弹窗的异步回调，避免覆盖另一个字段。
+      if (picker.value !== context)
+        return;
+      request.select(result);
+      context.close();
+    },
+    close() {
+      if (picker.value === context)
+        picker.value = null;
+    },
+  };
+  picker.value = context;
+});
+
+watch([cfg, status, entityId, () => renderer.value?.data], () => { picker.value = null; });
 
 onMounted(() => {
   if (props.useRouteId && route.query.id)
@@ -155,7 +184,17 @@ function getSaveData(): Record<string, unknown> {
   delete data.updaterId;
   delete data.updateDate;
 
-  const jsonFields: Set<string> = new Set(cfg.value.fields?.filter(field => field.uiType == 24).map(field => field.name));
+  const fields = cfg.value.fields ?? [];
+  for (const field of fields) {
+    if (field.uiType != 26 || field.ext_attribs?.saveDisplayField)
+      continue;
+    const key: string = displayKey(field);
+    // 独立配置的业务字段和记录主键仍须提交。
+    if (key && key !== "id" && !fields.some(other => other.name === key))
+      delete data[key];
+  }
+
+  const jsonFields: Set<string> = new Set(fields.filter(field => field.uiType == 24).map(field => field.name));
   return camelToSnake(data, jsonFields);
 }
 

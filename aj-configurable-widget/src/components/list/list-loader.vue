@@ -29,7 +29,8 @@
                             widgetName_ }}</Button>
                     </div>
                 </div>
-                <Table stripe ref="table" style="clear:both" :columns="list.columns" :data="list.data" :loading="list.loading">
+                <Table stripe ref="table" style="clear:both" :columns="list.columns" :data="list.data"
+                    :loading="list.loading">
                     <template v-slot:action="{ row }">
                         <slot name="list_action" :item="row"></slot>
 
@@ -49,18 +50,27 @@
         </span>
 
         <Modal v-if="modalInfo" v-model="isShowForm" :title="widgetName_" width="800" footer-hide>
-            <FormLoader ref="modalForm" />
+            <FormLoader ref="modalForm">
+                <template v-if="$slots.customPicker" #customPicker="context">
+                    <slot name="customPicker" v-bind="context" />
+                </template>
+            </FormLoader>
         </Modal>
 
         <span v-if="!modalInfo && isShowForm">
             <a href="#" @click.prevent="isShowForm = false">返回列表</a>
-            <FormLoader ref="inlineForm" style="width:1200px;margin: 0 auto;" />
+            <FormLoader ref="inlineForm" style="width:1200px;margin: 0 auto;">
+                <template v-if="$slots.customPicker" #customPicker="context">
+                    <slot name="customPicker" v-bind="context" />
+                </template>
+            </FormLoader>
         </span>
     </div>
 </template>
 
 <script lang="ts">
 import { h as createVNode } from "vue";
+import { Tooltip } from "view-ui-plus";
 import RmbPrice from "../component/rmb-price.vue";
 import type { iViewTableColumn, JsonParam, TableColumn } from "../../types/list-widget";
 
@@ -74,18 +84,10 @@ export function cellRender(rendererColDef: iViewTableColumn, item: TableColumn):
     }
 
     if (item.render && item.render != 'raw') {
-        if (item.render == 'email')
-            rendererColDef.render = email;
-
-        if (item.render == 'link')
-            rendererColDef.render = link;
-
-        if (item.render == 'link_http') {
-            rendererColDef.render = link_http;
-            item.isOneLine = true;
-            rendererColDef.ellipsis = true;
-            rendererColDef.tooltip = true;
-            rendererColDef.minWidth = item.minWidth = 150;// item.minWidth 不起作用
+        if (item.render === 'email' || item.render === 'link' || item.render === 'link_http') {
+            rendererColDef.render = renderLink(item.render);
+            if (item.render === 'link_http')
+                rendererColDef.minWidth = item.minWidth ?? 150;
         }
 
         if (item.render == 'sex')
@@ -211,22 +213,24 @@ function sex(h: (a: string, b: string) => any, params: any) {
     return h('span', str);
 }
 
-function email(h: (a: string, b: object, c: string) => any, params: any) {
-    const value: string = params.row[params.column.key]; // 取出当前值
+function renderLink(type: 'email' | 'link' | 'link_http') {
+    return (h: typeof createVNode, { row, column }: { row: Record<string, string>; column: iViewTableColumn }) => {
+        const value: string = row[column.key];
+        if (!value)
+            return '';
 
-    return value ? h('a', { href: 'mailto://' + value }, value) : '';
-}
+        const label: string = type === 'link' ? '超链接' : value;
+        const attrs = type === 'email' ? { href: 'mailto:' + value } : { href: value, target: '_blank' };
+        if (!column.tooltip)
+            return h('a', attrs, label);
 
-function link(h: (a: string, b: object, c: string) => any, params: any) {
-    const value: string = params.row[params.column.key]; // 取出当前值
-
-    return value ? h('a', { href: value, target: '_blank', title: value }, '超链接') : '';
-}
-
-function link_http(h: (a: string, b: object, c: string) => any, params: any) {
-    const value: string = params.row[params.column.key]; // 取出当前值
-
-    return value ? h('a', { href: value, target: '_blank', title: value }, value) : '';
+        // View UI Plus 的自定义 render 列需要自行渲染 Tooltip。
+        return h(Tooltip, {
+            class: 'ivu-table-cell-tooltip', content: value, transfer: true, maxWidth: 320,
+        }, {
+            default: () => h('a', { ...attrs, class: 'ivu-table-cell-tooltip-content' }, label),
+        });
+    };
 }
 
 function date(h: (a: string, c: object, b: string) => any, params: any) {
@@ -382,7 +386,7 @@ function customRender(arr: JsonParam[], isBorder?: boolean): (h: (a: string, b: 
                 if (color) {
                     style.style.borderColor = color;
                     style.style.color = color;
-                } 
+                }
             }
         }
 
@@ -577,7 +581,7 @@ function onCreate(id?: number): void {
             parent.edit(id);
         else
             parent.onCreate();
-    } else if (props.modalInfo)
+    } else
         void openForm(0);
 }
 
