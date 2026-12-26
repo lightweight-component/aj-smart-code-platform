@@ -12,7 +12,8 @@
     "./style.css": "./target/npm/style.css"
   },
   "files": [
-    "target/npm"
+    "target/npm",
+    "skills/aj-cfg-widget-element"
   ],
   "scripts": {
     "dev": "vite",

@@ -14,7 +14,11 @@ import { FormLoader } from '@ajax-js/configurable-widget'
 
 101 是表单配置 ID。挂载时读取 route.query.id 作为业务记录 ID。新建页省略该查询参数，编辑页例如 /product/edit?id=8。复用同一页面切换记录时，可用路由作为 key 重新挂载，或通过组件 ref 写入 entityId 后调用 load()。load(true) 为只读，loadInfo() 按已加载配置重新取记录。status 为 0 查看、1 新增、2 编辑。隐藏内置按钮用 :is-show-btns="false"，自定义按钮可通过 ref 调用 create()、update()、goBack()。
 
-当前 FormLoader 使用 infoApi。GET /product/8 回填 data 对象，POST /product 创建，PUT /product 更新。创建前移除 id。不要仅配置 createApi 和 editApi 就假设会分别请求这些地址。提交时表单键由 camelCase 转为 snake_case，移除 creator、creatorId、createDate、updater、updaterId、updateDate。JSON 编辑器内部键名保留原样。若消费项目使用旧版，核对实际提交载荷。
+FormLoader 默认使用 infoApi。GET /product/8 回填 data 对象，POST /product 创建，PUT /product 更新。创建前移除 id。单独设置写入地址时，POST 优先使用 createApi，PUT 依次使用 editApi、updateApi，未指定时回退到 infoApi。写入地址支持字符串或带 url 的对象，读取详情仍使用 infoApi。
+
+设计器中“从JSON新建”的对象路径可留空以导入根对象，也可填写 data.product 等嵌套路径。导入会跳过已有同名字段。
+
+提交时表单键由 camelCase 转为 snake_case，移除 creator、creatorId、createDate、updater、updaterId、updateDate。JSON 编辑器内部键名保留原样。若消费项目使用旧版，核对实际提交载荷。
 
 ## 弹窗新增并回填宿主表单
 

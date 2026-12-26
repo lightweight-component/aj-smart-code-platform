@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import { routerKey } from "vue-router";
 import { ListLoader, type ListFactory_ListConfig_New } from "../src";
-import App from "../src/App.vue";
+import App from "../src/LocalTable.vue";
 
 enableAutoUnmount(afterEach);
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -105,4 +105,3 @@ it("runs legacy render functions only with explicit opt-in", async () => {
     if (allowScripts) expect(wrapper.findAll("strong").map(el => el.text()).join("|")).toBe("0钢笔");
   }
 });
-

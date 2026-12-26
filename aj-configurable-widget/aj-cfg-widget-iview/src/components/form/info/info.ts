@@ -3,7 +3,7 @@ export function newFormConfig(): FormFactory_Config {
     labelWidth: 110,
     updateApi: { httpMethod: "POST", url: "", beforeRequest: "", baseParams: "" },
     isRESTful_writeApi: false,
-    jsonBased: { isJsonBased: false, key: "FOO" },
+    jsonBased: { isJsonBased: false, key: "" },
     isShowBtns: true,
     fields: [],
   };
@@ -62,4 +62,31 @@ export function findNode(value: unknown, path: string[]): unknown {
   }
 
   return node;
+}
+
+/** 路径留空时直接导入根对象，不依赖示例里的字段名。 */
+export function fieldsFromJson(source: string, path: string, existing: FormFactory_ItemConfig[]) {
+  const target = findNode(JSON.parse(source), path ? path.split(".") : []);
+  if (!target || typeof target !== "object" || Array.isArray(target))
+    throw new Error("请选择有效的 JSON 对象，路径留空表示根对象");
+
+  const used = new Set(existing.map(field => field.name));
+  const fields: FormFactory_ItemConfig[] = [];
+  for (const [name, value] of Object.entries(target)) {
+    if (!name.trim() || used.has(name) || ["__proto__", "constructor", "prototype"].includes(name)) continue;
+    const field = newFormField();
+    field.name = field.label = name;
+    if (typeof value === "number") {
+      field.jsonType = "number";
+      field.uiType = 11;
+    } else if (typeof value === "boolean") {
+      field.jsonType = "boolean";
+      field.uiType = 7;
+    } else if (value !== null && typeof value === "object") {
+      field.uiType = 24;
+    }
+    fields.push(field);
+  }
+  if (!fields.length) throw new Error("没有可新增的字段，请检查对象内容或重复字段名");
+  return fields;
 }

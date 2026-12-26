@@ -138,7 +138,7 @@
     </template>
 
     <template v-slot:live-perview>
-      <FormLoader :key="configVersion" ref="LivePerview" :is-show-btns="false" />
+      <FormLoader :use-route-id="false" :key="configVersion" ref="LivePerview" :is-show-btns="false" />
     </template>
 
     <template v-slot:config-panel>
@@ -149,14 +149,18 @@
       <MoreAttrib v-if="scope.row" :row="scope.row" :ext-attribs="asFormField(scope.row).ext_attribs" />
     </template>
 
-    <Modal v-model="jsonBased.isShowJsonBased" title="根据 JSON 定义创建表单" width="650" @on-ok="parseJsonBased">
+    <Modal v-model="jsonBased.isShowJsonBased" title="根据 JSON 定义创建表单" width="650">
       <Input type="textarea" v-model="jsonBased.jsonStr" :rows="15" style="width:86%;" />
-      <p>JSON 为多层结构，须指定某个对象，这里指定一个字段</p>
-      <!-- <Input type="text" v-model="cfg.jsonBased.key" style="width:86%;" size="small" placeholder="JSON 里面的某个 key，如 foo.bar.xyz" /> -->
+      <p>对象路径（留空导入根对象）</p>
+      <Input v-model="jsonBased.path" placeholder="例如 FOO 或 data.product" />
+      <template #footer>
+        <Button @click="jsonBased.isShowJsonBased = false">取消</Button>
+        <Button type="primary" @click="parseJsonBased">确定</Button>
+      </template>
     </Modal>
 
     <Modal v-model="isShowPerview" title="预览" width="800" ok-text="关闭" cancel-text="">
-      <FormLoader ref="preview" is-show-info-btn />
+      <FormLoader v-if="isShowPerview" :use-route-id="false" ref="preview" is-show-info-btn />
     </Modal>
   </ConfigTable>
 </template>
@@ -167,7 +171,7 @@ import { useRoute } from "vue-router";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../../api/http";
 import { runtimeConfig } from "../../../config/runtime";
-import { fieldFromColumn, findNode, newFormConfig, newFormField } from "./info";
+import { fieldFromColumn, fieldsFromJson, newFormConfig, newFormField } from "./info";
 import ConfigTable, { type ConfigField } from "../../common/config-table.vue";
 import FormLoader from "../form-loader.vue";
 import MoreAttrib from "./form-more-attrib.vue";
@@ -194,6 +198,7 @@ const editIndex: Ref<number> = ref(-1); // 正在新增的字段下标
 const view: Ref<"form" | "model"> = ref("form"); // 当前字段编辑视图
 const isShowPerview: Ref<boolean> = ref(false); // 是否显示预览弹窗
 const jsonBased = reactive({
+  path: "",
   isShowJsonBased: false, // 是否显示从 JSON 新建弹窗
   jsonStr: '{\n  "clientShortName": "TEST",\n  "FOO": {\n    "NUMBER": 1221,\n    "STR": "BAR22",\n    "BOOLEAN": true,\n    "NULL": null,\n    "ARRAY": [1, "STR", null],\n    "OBJ": { "ZXY": "DD" }\n  }\n}',
 });
@@ -215,6 +220,8 @@ function switchConfig(value: unknown, loadTemplate = false): void {
   configVersion.value++;
   id.value = Number.isSafeInteger(nextId) && nextId !== 0 ? nextId : null;
   name.value = "";
+  jsonBased.path = "";
+  jsonBased.isShowJsonBased = false;
   cfg.value = newFormConfig();
   editIndex.value = -1;
   view.value = "form";
@@ -242,6 +249,7 @@ async function loadConfig(configId: number): Promise<void> {
 
     name.value = response.data.name;
     cfg.value = response.data.config;
+    jsonBased.path = cfg.value.jsonBased?.isJsonBased ? cfg.value.jsonBased.key ?? "" : "";
     cfg.value.fields.forEach(field => { field.ext_attribs ??= {}; });
   } catch (error: unknown) {
     if (version === configVersion.value)
@@ -350,31 +358,11 @@ function fieldsToCfg(selected: SelectedTable | null): void {
 
 function parseJsonBased(): void {
   try {
-    const json: unknown = JSON.parse(jsonBased.jsonStr);
-    const options: JsonBased = cfg.value.jsonBased ?? { isJsonBased: false, key: "FOO" };
-    const target: unknown = findNode(json, options.key.split("."));
-
-    if (target === null || typeof target !== "object") {
-      Message.warning("没有找到用于创建表单的 JSON 对象");
-      return;
-    }
-
-    for (const [key, value] of Object.entries(target)) {
-      const field: FormFactory_ItemConfig = newFormField();
-      field.name = key;
-
-      if (typeof value === "number") {
-        field.jsonType = "number";
-        field.uiType = 11;
-      } else if (typeof value === "boolean") {
-        field.jsonType = "boolean";
-        field.uiType = 3;
-      }
-
-      cfg.value.fields.push(field);
-    }
-
-    cfg.value.jsonBased = { ...options, isJsonBased: true };
+    const key = jsonBased.path.trim();
+    const { fields } = cfg.value;
+    fields.push(...fieldsFromJson(jsonBased.jsonStr, key, fields));
+    cfg.value.jsonBased = { isJsonBased: true, key };
+    jsonBased.isShowJsonBased = false;
     view.value = "form";
   } catch (error: unknown) {
     Message.error(error instanceof Error ? error.message : "解析 JSON 失败");

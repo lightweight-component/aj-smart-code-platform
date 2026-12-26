@@ -18,7 +18,9 @@
 </template>
 
 <script setup lang="ts">
-import { getCurrentInstance, onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Ref, type ShallowRef } from "vue";
+import { writeApi } from "./api-url";
+import { closeFormKey } from "./form-context";
+import { inject, getCurrentInstance, onMounted, provide, ref, shallowRef, useTemplateRef, watch, type Ref, type ShallowRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../api/http";
@@ -42,6 +44,7 @@ const emit = defineEmits<{
   created: [newlyId: number | string, entity: Record<string, unknown> & { id: number | string }]; // 创建成功后返回 ID 和提交时的实体快照
 }>();
 
+const closeForm = inject(closeFormKey, null);
 const instance = getCurrentInstance()?.proxy; // 返回时优先关闭所在的弹窗
 const route: ReturnType<typeof useRoute> = useRoute();
 const router: ReturnType<typeof useRouter> = useRouter();
@@ -94,6 +97,7 @@ onMounted(() => {
 });
 
 function goBack(): void {
+  if (closeForm) return closeForm();
   for (let parent = instance?.$parent; parent; parent = parent.$parent) {
     if (parent.$options.name === "Modal" && "close" in parent && typeof parent.close === "function") {
       parent.close();
@@ -137,10 +141,10 @@ function update(): Promise<void> {
 }
 
 async function save(method: "POST" | "PUT"): Promise<void> {
-  const api: string | undefined = cfg.value.infoApi;
+  const api = writeApi(cfg.value, method);
 
   if (!api) {
-    console.error("API doesn't exist");
+    Message.warning(method === "POST" ? "请先在数据绑定中配置创建记录接口" : "请先在数据绑定中配置更新记录接口");
     return;
   }
 
@@ -217,13 +221,13 @@ async function loadInfo(): Promise<void> {
   const api: string | undefined = cfg.value.infoApi;
 
   if (!api) {
-    console.error("API doesn't exist");
+    Message.warning("请先在数据绑定中配置获取记录接口");
     
     return;
   }
 
   try {
-    const response = await requestResponse<Record<string, unknown>>(`${getRealUrl(api)}/${entityId.value}`);
+    const response = await requestResponse<Record<string, unknown>>(`${getRealUrl(api)}/${encodeURIComponent(entityId.value)}`);
 
     if (response.status && renderer.value) {
       renderer.value.data = response.data;

@@ -7,12 +7,17 @@ type Common = {
     initId?: number,
     initialConfigId?: number,
     name: string,
-    config: any,
-    type: string,
+    cfg: { fields: unknown[]; dataBinding: { tableName?: string }; apiUrl?: string },
+    widgetType: string,
+    editIndex: number,
+    isShowPerview: boolean,
+    emptyData(): void,
+    $refs: Record<string, { cfg: unknown }>,
     datasourceId: number,
     datasourceName: string,
     tableName: string,
     $route: any,
+    $Message: { error(message: string): void; success(message: string): void; warning(message?: string): void },
     getData: () => void,
     switchConfig: (id: unknown, loadTemplate?: boolean) => void
 };
@@ -47,7 +52,7 @@ export default {
     mounted(this: Common): void {
         this.switchConfig(this.$route.query.id ?? this.initId, true);
     },
-    beforeUnmount() {
+    beforeUnmount(this: Common) {
         this.configVersion++;
     },
     watch: {
@@ -56,7 +61,7 @@ export default {
         },
     },
     methods: {
-        switchConfig(value: unknown, loadTemplate = false): void {
+        switchConfig(this: Common, value: unknown, loadTemplate = false): void {
             const id = typeof value === 'string' || typeof value === 'number' ? Number(value) : 0;
             this.configVersion++;
             this.id = Number.isSafeInteger(id) && id !== 0 ? id : null;
@@ -73,7 +78,7 @@ export default {
         /**
          * 获取单个数据
          */
-        getDataBase(cb?: Function): void {
+        getDataBase(this: Common, cb?: Function): void {
             const configId = this.id || this.initialConfigId;
             const version = this.configVersion;
             requestResponse<any>(`${runtimeConfig.adminApiRoot}/common_api/ds_widget_config/${configId}`).then((j: ApiResponse<any>) => {
@@ -178,7 +183,7 @@ export default {
         /**
          * 默认的清空数据方法，用于新建的状态。子类可以覆盖
          */
-        emptyData(): void {
+        emptyData(this: Common): void {
             this.name = this.cfg.dataBinding.tableName = this.cfg.apiUrl = '';
             this.cfg.fields = [];
         },
@@ -186,7 +191,7 @@ export default {
         /**
          * 预览
          */
-        perview(): void {
+        perview(this: Common): void {
             this.$refs.preview.cfg = this.cfg;
             this.isShowPerview = true;
         }

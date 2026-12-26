@@ -1,0 +1,4 @@
+interface:
+  display_name: "AJ Ant Design Vue 可配置组件"
+  short_description: "在 Vue 3 项目中接入可配置列表、表单和人民币及 JSON 编辑组件"
+  default_prompt: "请用 $aj-cfg-widget-antd 为现有 Vue 项目接入商品列表和编辑表单。"

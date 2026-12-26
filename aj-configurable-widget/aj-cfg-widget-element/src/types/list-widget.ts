@@ -132,7 +132,7 @@ export type ListFactory_ListConfig_New = {
   /**
    * 分页
    */
-  page: Paging;
+  page?: Paging;
 
   /**
    * 各列配置
@@ -143,7 +143,7 @@ export type ListFactory_ListConfig_New = {
   /**
    * 数据绑定配置（读取列表）
    */
-  dataBinding: { url: string };
+  dataBinding: { url: string; httpMethod?: string; baseParams?: string; beforeRequest?: string };
 
   httpApi?: string;
 

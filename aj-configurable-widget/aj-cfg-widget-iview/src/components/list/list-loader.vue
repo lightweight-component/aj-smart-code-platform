@@ -9,7 +9,7 @@
                             <Button type="primary" icon="ios-search" @click="search">查询</Button>
                             <Button style="margin-left:10px" @click="reset">重置</Button>
                         </span>
-                        <Input suffix="ios-search" v-model="list.search.name" @on-enter="getData" clearable
+                        <Input suffix="ios-search" v-model="list.search.name" @on-enter="search" clearable
                             :placeholder="'请输入' + widgetName_ + '名称'" />
                     </div>
                     <div class="toolbar">
@@ -44,7 +44,7 @@
                     </template>
                 </Table>
 
-                <Page class="ivu-mt ivu-text-right" :total="list.total" :model-value="list.pageNo" show-total show-sizer
+                <Page class="ivu-mt ivu-text-right" :total="list.total" :model-value="list.pageNo" show-total show-sizer :page-size-opts="[9, 10, 20, 30, 40, 50, 100]"
                     :page-size="list.limit" @on-change="onPageNoChange" @on-page-size-change="handleChangePageSize" />
             </Card>
         </span>
@@ -396,7 +396,8 @@ function customRender(arr: JsonParam[], isBorder?: boolean): (h: (a: string, b: 
 </script>
 
 <script setup lang="ts">
-import { getCurrentInstance, nextTick, onMounted, reactive, ref, useTemplateRef, watch, type ComponentPublicInstance, type Ref } from "vue";
+import { closeFormKey } from "../form/form-context";
+import { provide, getCurrentInstance, nextTick, onMounted, reactive, ref, useTemplateRef, watch, type ComponentPublicInstance, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { Message } from "view-ui-plus";
 import { requestResponse } from "../../api/http";
@@ -459,6 +460,10 @@ onMounted(() => {
 
 watch(colDefId, () => void getRemoteColDef());
 watch(cfg, renderConfig, { deep: true });
+provide(closeFormKey, () => { isShowForm.value = false; });
+watch(isShowForm, visible => {
+    if (!visible && listApiUrl_.value) void getData();
+});
 
 async function getRemoteColDef(): Promise<void> {
     const configId: number = colDefId.value;
@@ -513,13 +518,15 @@ async function getData(): Promise<void> {
     list.loading = true;
     try {
         const response = await requestResponse<{ zero?: boolean; list: unknown[]; totalCount: number }>(listApiUrl_.value, {
-            params: { pageNo: list.pageNo, pageSize: list.pageSize },
+            params: { name: list.search.name || undefined, pageNo: list.pageNo, pageSize: list.pageSize },
         });
 
         if (!response.status)
             Message.warning(response.message || "获取列表失败");
-        else if (response.data.zero)
-            Message.warning("暂无数据");
+        else if (response.data.zero) {
+            list.data = [];
+            list.total = 0;
+        }
         else {
             list.data = response.data.list;
             list.total = response.data.totalCount;
@@ -537,11 +544,13 @@ function onPageNoChange(pageNo: number): void {
 }
 
 function handleChangePageSize(pageSize: number): void {
+    list.pageNo = 1;
     list.limit = list.pageSize = pageSize;
     void getData();
 }
 
 function reset(): void {
+    list.pageNo = 1;
     list.search.name = "";
     void getData();
 }
@@ -566,6 +575,7 @@ function legacyParent(): LegacyListParent | null | undefined {
 }
 
 function search(): void {
+    list.pageNo = 1;
     const parent = legacyParent();
 
     if (parent?.getData)
@@ -637,6 +647,12 @@ async function deleteInfo(id: number): Promise<void> {
             if (index !== -1) {
                 list.data.splice(index, 1);
                 list.total--;
+                if (list.pageNo > 1 && list.total <= (list.pageNo - 1) * list.pageSize) {
+                    list.pageNo--;
+                    await getData();
+                } else if (list.total >= list.pageNo * list.pageSize) {
+                    await getData();
+                }
             }
             Message.success("删除成功");
         } else

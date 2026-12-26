@@ -61,7 +61,7 @@ export function formatDate(this: Date, format: string = 'yyyy-MM-dd hh:mm'): str
 
     if (/(y+)/.test(format)) {
         $1 = RegExp.$1,
-            format = format.replace($1, String(this.getFullYear()).substr(4 - $1));
+            format = format.replace($1, String(this.getFullYear()).slice(4 - $1.length));
     }
 
     for (key in o) { // 如果没有指定该参数，则子字符串将延续到 stringvar 的最后。

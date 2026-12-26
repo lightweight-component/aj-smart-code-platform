@@ -17,7 +17,7 @@
       </div>
       <ElTable v-loading="list.loading" stripe :data="list.data" empty-text="暂无数据">
         <ElTableColumn v-for="(column, i) in list.columns" :key="column.slot || column.key + i"
-          :prop="column.key" :label="column.title" :width="column.width" :min-width="column.minWidth"
+          :prop="column.key" :label="column.title" :width="column.maxWidth ? Math.min(column.width || column.maxWidth, column.maxWidth) : column.width" :min-width="column.minWidth"
           :class-name="column.className" :sortable="column.sortable" :align="column.align"
           :show-overflow-tooltip="column.ellipsis">
           <template #default="{ row, $index }">
@@ -43,14 +43,14 @@
         :page-sizes="[9, 10, 20, 30, 40, 50, 100]" layout="total, sizes, prev, pager, next"
         @update:current-page="onPageNoChange" @update:page-size="handleChangePageSize" />
     </ElCard>
-    <ElDialog v-if="modalInfo && FormLoader" v-model="isShowForm" :title="widgetName_" width="min(800px, 95%)">
-      <component :is="FormLoader" ref="modalForm">
+    <ElDialog destroy-on-close v-if="modalInfo" v-model="isShowForm" :title="widgetName_" width="min(800px, 95%)">
+      <component :is="FormLoader" :use-route-id="false" @button-click="emit('button-click', $event)" ref="modalForm">
         <template v-if="$slots.customPicker" #customPicker="context"><slot name="customPicker" v-bind="context" /></template>
       </component>
     </ElDialog>
     <div v-if="!modalInfo && isShowForm">
       <ElButton link @click="isShowForm = false">返回列表</ElButton>
-      <component :is="FormLoader" ref="inlineForm">
+      <component :is="FormLoader" :use-route-id="false" @button-click="emit('button-click', $event)" ref="inlineForm">
         <template v-if="$slots.customPicker" #customPicker="context"><slot name="customPicker" v-bind="context" /></template>
       </component>
     </div>
@@ -66,7 +66,10 @@ import { getCurrentInstance, nextTick, onMounted, reactive, ref, useTemplateRef,
 import { routerKey } from "vue-router";
 import { cellRender } from "./cell-render";
 import type { iViewTableColumn } from "../../types/list-widget";
-import { inject, h } from "vue";
+import BuiltinFormLoader from "../form/form-loader.vue";
+import type { FormButtonContext } from "../form/widgets/custom-button";
+import { closeFormKey } from "../form/form-context";
+import { inject, provide, h } from "vue";
 import { ElButton, ElCard, ElDialog, ElInput, ElMessage as Message, ElPagination, ElPopconfirm,
     ElTable, ElTableColumn, vLoading } from "element-plus";
 import { Download, Plus, Refresh, Search } from "@element-plus/icons-vue";
@@ -99,7 +102,9 @@ const props = defineProps({
 const router = inject(routerKey, null);
 const instance = getCurrentInstance(); // 兼容原有父组件的列表操作回调
 // 可通过 app.component("FormLoader", ...) 注册兼容的关联表单。
-const FormLoader = instance?.appContext.components.FormLoader;
+const FormLoader = instance?.appContext.components.FormLoader ?? BuiltinFormLoader;
+const emit = defineEmits<{ "button-click": [context: FormButtonContext] }>();
+provide(closeFormKey, () => { isShowForm.value = false; });
 type FormApi = { formId: number; entityId: number; load(readOnly: boolean): unknown };
 const modalForm = useTemplateRef<FormApi>("modalForm");
 const inlineForm = useTemplateRef<FormApi>("inlineForm");
@@ -133,6 +138,9 @@ watch(colDefId, id => {
     else renderConfig(cfg.value);
 });
 watch(cfg, renderConfig, { deep: true });
+watch(isShowForm, visible => {
+    if (!visible && listApiUrl_.value) void getData();
+});
 
 async function getRemoteColDef(): Promise<void> {
     const configId: number = colDefId.value;
@@ -159,6 +167,16 @@ function renderConfig(config: ListFactory_ListConfig_New): void {
     list.pageNo = 1;
     bindingFormId.value = config.bindingFormId || 0;
     listApiUrl_.value = config.dataBinding?.url ? getRealUrl(config.dataBinding.url) : "";
+    activeConfig = config;
+    rebuildColumns();
+    void getData();
+}
+
+let activeConfig: ListFactory_ListConfig_New | undefined;
+watch([() => props.defaultAction, () => props.allowScripts], rebuildColumns);
+function rebuildColumns(): void {
+    if (!activeConfig) return;
+    const config = activeConfig;
     list.columns = [];
 
     for (const item of config.fields) {
@@ -166,7 +184,7 @@ function renderConfig(config: ListFactory_ListConfig_New): void {
             continue;
 
         const column: iViewTableColumn = {
-            title: item.title, key: item.key, width: item.width, minWidth: item.minWidth, align: item.align, sortable: item.sortable, className: item.className,
+            title: item.title, key: item.key, width: item.width, minWidth: item.minWidth, maxWidth: item.maxWidth, align: item.align, sortable: item.sortable, className: item.className,
         };
         cellRender(column, item, props.allowScripts);
         list.columns.push(column);
@@ -174,8 +192,6 @@ function renderConfig(config: ListFactory_ListConfig_New): void {
 
     if (props.defaultAction)
         list.columns.push({ key: "", title: "操作", slot: "action", align: "center", width: 200 });
-
-    void getData();
 }
 
 let requestId = 0;
@@ -287,10 +303,7 @@ function onEdit(id: number): void {
 }
 
 async function openForm(id: number, readOnly = false): Promise<void> {
-    if (!FormLoader) {
-        Message.warning("请注册 FormLoader 或配置新建、编辑路由");
-        return;
-    }
+
     isShowForm.value = true;
     await nextTick();
     const form = props.modalInfo ? modalForm.value : inlineForm.value;
@@ -319,6 +332,12 @@ async function deleteInfo(id: number): Promise<void> {
             if (index !== -1) {
                 list.data.splice(index, 1);
                 list.total--;
+                if (list.pageNo > 1 && list.total <= (list.pageNo - 1) * list.pageSize) {
+                    list.pageNo--;
+                    await getData();
+                } else if (list.total >= list.pageNo * list.pageSize) {
+                    await getData();
+                }
             }
             Message.success("删除成功");
         } else
@@ -352,5 +371,3 @@ defineExpose({
 .pager { margin-top: 18px; justify-content: flex-end; flex-wrap: wrap; }
 .aj-list :deep(a) { color: var(--el-color-primary); }
 </style>
-
-

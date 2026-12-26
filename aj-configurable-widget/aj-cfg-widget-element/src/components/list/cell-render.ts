@@ -69,12 +69,13 @@ export function cellRender(column: iViewTableColumn, item: TableColumn, allowScr
             case "thumb": {
                 if (!text) return "";
                 const mime = text.startsWith("iVBOR") ? "png" : text.startsWith("/9j") ? "jpeg" : "";
-                if (!mime && !safeLink(text)) return "";
+                const inline = /^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(text);
+                if (!mime && !inline && !safeLink(text)) return "";
                 const image = h("img", {
                     src: mime ? "data:image/" + mime + ";base64," + text : text,
                     alt: item.title, style: "max-width:100px;max-height:50px;vertical-align:middle",
                 });
-                return mime ? image : h("a", { href: text, target: "_blank", rel: "noopener noreferrer" }, [image]);
+                return mime || inline ? image : h("a", { href: text, target: "_blank", rel: "noopener noreferrer" }, [image]);
             }
             case "sex": return value === "MALE" ? "男" : value === "FEMALE" ? "女" : "未知";
             case "date":

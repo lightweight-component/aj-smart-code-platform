@@ -11,12 +11,13 @@ declare type FormFactory_Config = {
   /**
    * 数据绑定配置（创建）
    */
-  createApi?: DataBinding;
+  createApi?: DataBinding | string;
 
   /**
    * 数据绑定配置（修改）
    */
-  updateApi?: DataBinding;
+  updateApi?: DataBinding | string;
+  editApi?: DataBinding | string;
 
   /**
    * 是否创新/修改同一个接口，只是 HTTP 方法不同

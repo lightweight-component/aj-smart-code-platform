@@ -1,45 +1,31 @@
 <script setup lang="ts">
-import { onMounted, useTemplateRef } from "vue";
 import { ElConfigProvider } from "element-plus";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
-import { ListLoader } from "./index";
-
-const table = useTemplateRef("table");
-onMounted(() => {
-  const loader = table.value!;
-  loader.renderConfig({
-    page: 2, dataBinding: { url: "" },
-    fields: [
-      { key: "id", title: "编号", isShow: true, width: 90 },
-      { key: "name", title: "商品名称", isShow: true, minWidth: 180, isOneLine: true },
-      { key: "price", title: "单价", isShow: true, render: "rmb_price", align: "right", useGrouping: true },
-      { key: "stock", title: "库存", isShow: true, align: "right", sortable: true },
-      { key: "status", title: "销售状态", isShow: true, align: "center", render: "render", isBorder: true,
-        customRenderKV: [{ value: 1, name: "在售", color: "#087d63" }, { value: 0, name: "已下架", color: "#737986" }] },
-    ],
-  });
-  loader.list.data = [
-    { id: 101, name: "机械键盘", price: 35900, stock: 28, status: 1 },
-    { id: 102, name: "无线鼠标", price: 12990, stock: 51, status: 1 },
-    { id: 103, name: "显示器", price: 159900, stock: 0, status: 0 },
-  ];
-  loader.list.total = loader.list.data.length;
-});
+const demo = import.meta.env.DEV && !import.meta.env.VITE_DEV_PROXY_TARGET && import.meta.env.VITE_MOCK_LIST_MANAGEMENT !== "false";
 </script>
 
 <template>
   <ElConfigProvider :locale="zhCn">
-    <main>
-      <h1>商品列表</h1>
-      <ListLoader ref="table" :show-search="false" :default-action="false" show-export-cvs-btn>
-        <template #toolbar>本地示例</template>
-      </ListLoader>
-    </main>
+    <nav>
+      <strong>AJ 可配置组件</strong>
+      <RouterLink to="/example">表格示例</RouterLink>
+      <RouterLink to="/list">列表管理</RouterLink>
+      <RouterLink to="/form">表单管理</RouterLink>
+      <small v-if="demo">本地演示 · 重启开发服务后重置</small>
+      <RouterLink to="/components">组件演示</RouterLink>
+    </nav>
+    <section class="workspace"><RouterView /></section>
   </ElConfigProvider>
 </template>
 
 <style>
-body { background: #f5f7fa; color: #243447; font-family: system-ui, sans-serif; }
-main { margin: 5vh auto; max-width: 1080px; padding: 0 16px; }
-h1 { font-size: 24px; }
+body { margin: 0; background: #f5f7fa; color: #243447; font: 14px/1.6 system-ui, sans-serif; }
+nav { background: white; display: flex; gap: 28px; padding: 16px 3%; align-items: center; flex-wrap: wrap; }
+nav strong { font-size: 18px; }
+nav small { margin-left: auto; color: #64748b; }
+nav a { color: #41526b; text-decoration: none; }
+nav .router-link-active, a:hover { color: #1262ca; }
+a { cursor: pointer; }
+.workspace { margin: 24px 2%; }
+.workspace > .config-table { background: white; padding: 20px; box-sizing: border-box; }
 </style>

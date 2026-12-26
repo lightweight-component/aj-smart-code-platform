@@ -9,13 +9,13 @@
     </FastiViewTable>
 
     <Modal v-model="isShowPreview" title="预览" width="1200" ok-text="关闭" cancel-text="">
-      <FormLoader ref="previewloader" :is-show-info-btn="true" />
+      <FormLoader v-if="isShowPreview" :use-route-id="false" :id="previewId" :is-show-info-btn="true" />
     </Modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, useTemplateRef, type Ref } from "vue";
+import { ref, type Ref } from "vue";
 import { useRouter } from "vue-router";
 import { runtimeConfig } from '../../config/runtime';
 import { dateFormat } from '../common/utils';
@@ -26,7 +26,7 @@ import FastiViewTable from "../common/FastiViewTable.vue";
 defineOptions({ name: "FormMgr" });
 
 const router: ReturnType<typeof useRouter> = useRouter();
-const previewloader = useTemplateRef<InstanceType<typeof FormLoader>>("previewloader"); // 预览组件的模板引用
+const previewId = ref(0);
 const isShowPreview: Ref<boolean> = ref(false); // 是否显示预览弹窗
 const mockManagement: boolean = import.meta.env.DEV && import.meta.env.VITE_MOCK_LIST_MANAGEMENT === "true";
 const columns = [
@@ -78,11 +78,7 @@ function getApiUrl(): string {
 }
 
 function openDemo(item: { id: number }): void {
-  if (!previewloader.value)
-    return;
-
-  previewloader.value.formId = item.id;
-  previewloader.value.load();
+  previewId.value = item.id;
   isShowPreview.value = true;
 }
 

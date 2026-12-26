@@ -21,10 +21,10 @@
           </div>
         </FormItem>
         <FormItem label="创建记录接口">
-          <Input v-model="cfg.createApi" />
+          <Input v-model="createUrl" />
         </FormItem>
         <FormItem label="更新记录接口">
-          <Input v-model="cfg.editApi" /><!-- updateApi get errors, odd -->
+          <Input v-model="editUrl" /><!-- updateApi get errors, odd -->
         </FormItem>
         <!-- <Divider size="small" v-if="cfg.isRESTful_writeApi">创建记录接口</Divider> -->
         <!--    <ApiBinding v-if="!cfg.isRESTful_writeApi" :cfg="cfg.createApi" /> -->
@@ -72,6 +72,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from "vue";
+import { apiUrl } from "../api-url";
 import { Notice } from "view-ui-plus";
 
 const props = defineProps({
@@ -80,9 +82,23 @@ const props = defineProps({
   apiRoot: { type: String, required: true }, // API 接口前缀
 });
 
+function bindingUrl(key: "createApi" | "editApi") {
+  return computed({
+    get: () => apiUrl(props.cfg[key]) || (key === "editApi" ? apiUrl(props.cfg.updateApi) : ""),
+    set(url: string) {
+      const updateKey = key === "editApi" && props.cfg.editApi == null && props.cfg.updateApi != null ? "updateApi" : key;
+      const binding = props.cfg[updateKey];
+      if (binding && typeof binding === "object") binding.url = url;
+      else props.cfg[updateKey] = url;
+    },
+  });
+}
+const createUrl = bindingUrl("createApi");
+const editUrl = bindingUrl("editApi");
+
 function copy(): void {
-  props.cfg.createApi = props.cfg.infoApi;
-  props.cfg.editApi = props.cfg.infoApi;
+  createUrl.value = props.cfg.infoApi ?? "";
+  editUrl.value = props.cfg.infoApi ?? "";
   Notice.success({ title: "复制成功" });
 }
 </script>
