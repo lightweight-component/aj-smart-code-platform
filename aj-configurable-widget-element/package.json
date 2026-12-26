@@ -1,0 +1,58 @@
+{
+  "name": "@ajax-js/configurable-widget-element",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Configurable Vue 3 components for quickly building data tables and forms with Element Plus.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./target/npm/types/index.d.ts",
+      "import": "./target/npm/index.js"
+    },
+    "./style.css": "./target/npm/style.css"
+  },
+  "files": [
+    "target/npm"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:lib": "vite build --config vite.lib.config.ts && vue-tsc -p tsconfig.lib.json",
+    "prepack": "npm run build:lib",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "element-plus": "^2.14.10",
+    "vue": "^3.5.41",
+    "vue-router": "^4.5.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.8",
+    "@element-plus/icons-vue": "^2.3.2",
+    "@types/node": "^24.13.3",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/test-utils": "^2.4.6",
+    "element-plus": "^2.14.10",
+    "jsdom": "^26.1.0",
+    "less": "^4.2.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vite": "^8.2.1",
+    "vitest": "^4.1.10",
+    "vue": "^3.5.41",
+    "vue-router": "^4.5.1",
+    "vue-tsc": "^3.3.9"
+  },
+  "dependencies": {
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/state": "^6.5.2",
+    "@codemirror/view": "^6.38.4",
+    "codemirror": "^6.0.2",
+    "vue-codemirror": "^6.1.1",
+    "vue-draggable-plus": "^0.6.1"
+  }
+}
