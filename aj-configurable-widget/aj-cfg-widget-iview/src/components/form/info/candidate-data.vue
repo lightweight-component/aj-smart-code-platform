@@ -2,12 +2,12 @@
   <div ref="root">
     <RadioGroup v-model="type">
       <div>
-        <Radio :label="1">
-          从 API 接口获取数据
-          <Tooltip content="指定 URL 读取列表，并填写返回数据中用于显示和保存的字段名。" placement="right">
-            <i class="ivu-icon ivu-icon-ios-help-circle-outline"></i>
-          </Tooltip>
-        </Radio>
+          <Radio :label="1">
+            从 API 接口获取数据
+            <Tooltip content="指定 URL 读取列表，并填写返回数据中用于显示和保存的字段名。" placement="right" :max-width="250" transfer>
+              <i class="ivu-icon ivu-icon-ios-help-circle-outline"></i>
+            </Tooltip>
+          </Radio>
       </div>
 
       <div v-show="type === 1" class="box">

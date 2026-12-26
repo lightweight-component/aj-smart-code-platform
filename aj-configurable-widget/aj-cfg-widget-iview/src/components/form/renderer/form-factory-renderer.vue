@@ -33,7 +33,7 @@ export default defineComponent({
             let stack3: VNode[] = [];
 
             for (const item of fields) {
-                if (!item.isShow)
+                if (!item.isShow || (item.uiType == 27 && props.status === 0 && !item.ext_attribs?.showInView))
                     continue;
 
                 const uiLayout: number = Number(item.uiLayout);

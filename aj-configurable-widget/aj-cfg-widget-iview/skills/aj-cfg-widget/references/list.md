@@ -27,6 +27,7 @@ const list = ref<InstanceType<typeof ListLoader> | null>(null)
 - showSearch 默认 true。showCreateBtn 和 showExportCvsBtn 默认 false。注意库中拼作 Cvs，模板写 show-export-cvs-btn。导出文件名为 Export data，仅当前页数据，排除操作列。导出值按原始字段核对，尤其注意价格单位。
 - createRoute 和 editRoute 优先于内置表单。新建跳转到路径，编辑附加 ?id=行ID，目标页读取 route.query.id。路径需已注册。使用内置表单时去掉对应路由属性，在列表配置提供 bindingFormId。editBtnAsView 让内置编辑以只读模式打开。
 - 内置弹窗和 `:modal-info="false"` 内嵌表单均支持新建、编辑和 [#customPicker 插槽](custom-picker.md)。跳转到独立页面时在目标 FormLoader 上提供插槽。
+- 内置表单的[自定义按钮](custom-button.md)通过 ListLoader 的 `@button-click` 转发事件。列表工具栏按钮仍用 `#toolbar`，行操作用 `#list_action`。
 - 可通过组件 ref 调用 getData()、onEdit(id)、onCreate()。在异步操作成功后刷新。使用内置删除前核对接口，当前实现去掉分页 URL 尾部 /page_no 后拼接 /{id} 并发送 DELETE。
 
 ## 列表配置示例

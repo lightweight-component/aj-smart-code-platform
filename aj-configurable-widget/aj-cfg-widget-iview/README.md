@@ -53,6 +53,45 @@ const routes = [
 
 Vue、Vue Router 和 View UI Plus 由接入应用提供，并在包中声明为 `peerDependencies`。组件库构建将第三方依赖保留为外部引用。
 
+## 自定义按钮
+
+在表单详情中选择「自定义按钮」（uiType 27），点击「更多」配置按钮。以下是一个字段示例。
+
+```json
+{
+  "name": "calculate", "label": "计算总价", "uiType": 27, "uiLayout": 1, "isShow": true,
+  "ext_attribs": {
+    "buttonKey": "calculateTotal", "buttonText": "计算总价", "buttonType": "primary",
+    "buttonIcon": "md-refresh", "buttonSize": "default", "hideLabel": true,
+    "disabled": false, "showInView": false
+  }
+}
+```
+
+按钮标识默认使用字段名，文字默认使用字段标题。按钮不创建模型属性，不参与字段校验。以下示例假设金额以整数分存储，数量为整数。
+
+```vue
+<script setup lang="ts">
+import { FormLoader, type FormButtonContext } from "@ajax-js/configurable-widget";
+
+function onButtonClick(ctx: FormButtonContext): void {
+  if (ctx.buttonKey !== "calculateTotal") return;
+  const { price, quantity } = ctx.data;
+  if (price == null || quantity == null || price === "" || quantity === "") return;
+  const total = Number(price) * Number(quantity);
+  if (Number.isSafeInteger(total)) ctx.data.totalPrice = String(total);
+}
+</script>
+
+<template>
+  <FormLoader :id="201" @button-click="onButtonClick" />
+</template>
+```
+
+使用列表内置弹窗或内嵌表单时，在 `ListLoader` 上监听同一个 `@button-click` 事件即可。路由跳转时在目标页的 FormLoader 上监听。
+
+上下文还提供 field、formId、entityId、status（0 查看、1 新增、2 编辑）。需要校验时调用 `await ctx.validate()`。异步操作开始时调用 `ctx.setLoading(true)`，在 finally 中调用 `ctx.setLoading(false)`。加载状态仅影响当前按钮。查看模式默认隐藏按钮，开启 showInView 后请为查看模式提供合适的操作。
+
 ## 自定义选择器
 
 在表单详情中选择「自定义选择器」，通过「更多」配置选择器标识和外显名称字段。例如，以下字段使用用户选择器，关联 ID 存入 `userId`，名称回填到 `userName`。

@@ -92,6 +92,42 @@
       </Col>
     </Row>
 
+    <template v-if="row.uiType == 27">
+      <FormItem label="按钮文字">
+        <Input v-model="extAttribs.buttonText" :placeholder="row.label" />
+      </FormItem>
+      <FormItem label="按钮标识">
+        <Input v-model="extAttribs.buttonKey" :placeholder="row.name" />
+      </FormItem>
+      <FormItem label="按钮图标">
+        <IconSelector :data="extAttribs.buttonIcon" placeholder="例如 md-refresh" @on-change="extAttribs.buttonIcon = $event" />
+      </FormItem>
+      <Row>
+        <Col span="12">
+          <FormItem label="按钮类型">
+            <Select :model-value="extAttribs.buttonType || 'default'" transfer @update:model-value="extAttribs.buttonType = $event">
+              <Option v-for="(name, key) in buttonTypes" :key="key" :value="key">{{ name }}</Option>
+            </Select>
+          </FormItem>
+        </Col>
+        <Col span="12">
+          <FormItem label="按钮大小">
+            <Select :model-value="extAttribs.buttonSize || 'default'" transfer @update:model-value="extAttribs.buttonSize = $event">
+              <Option value="small">小号</Option>
+              <Option value="default">默认</Option>
+              <Option value="large">大号</Option>
+            </Select>
+          </FormItem>
+        </Col>
+        <Col span="12">
+          <FormItem label="隐藏标签"><i-Switch v-model="extAttribs.hideLabel" /></FormItem>
+        </Col>
+        <Col span="12">
+          <FormItem label="查看时显示"><i-Switch v-model="extAttribs.showInView" /></FormItem>
+        </Col>
+      </Row>
+    </template>
+
     <template v-if="row.uiType == 26">
       <FormItem label="选择器标识">
         <Input v-model="extAttribs.pickerKey" :placeholder="'默认使用字段名 ' + row.name" />
@@ -176,6 +212,11 @@
 import { computed, type ComputedRef } from "vue";
 import IconSelector from "../../common/icon-select.vue";
 import CandidateData from "./candidate-data.vue";
+
+const buttonTypes = {
+  default: "默认", primary: "主按钮", dashed: "虚线", text: "文字",
+  info: "信息", success: "成功", warning: "警告", error: "错误",
+} as const;
 
 const props = defineProps({
   row: { type: Object, default: () => ({ ext_attribs: {} }) }, // 当前字段配置

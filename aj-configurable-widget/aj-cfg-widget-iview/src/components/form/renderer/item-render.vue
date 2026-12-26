@@ -1,5 +1,6 @@
 <template>
-  <FormItem :label="item.label" :prop="item.name" :rules="validationRules">
+  <CustomButton v-if="item.uiType == 27" :field="item" :data="data" />
+  <FormItem v-else :label="item.label" :prop="item.name" :rules="validationRules">
     <!--      <Row>
         <Col span="18"> -->
     <!-- 查看模式（只读） -->
@@ -112,6 +113,7 @@ import { formatDate } from "../../common/utils";
 import FileUpload from "../widgets/file-upload.vue";
 import RemoteTreeSelect from "../widgets/remote-tree-select.vue";
 import CustomPicker from "../widgets/custom-picker.vue";
+import CustomButton from "../widgets/custom-button.vue";
 
 type CandidateRow = Record<string, unknown>;
 

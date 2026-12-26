@@ -19,3 +19,4 @@ export const RmbPrice: typeof RmbPriceComponent = RmbPriceComponent;
 export const RmbPriceInput: typeof RmbPriceInputComponent = RmbPriceInputComponent;
 
 export type { CustomPickerContext, CustomPickerField, CustomPickerOptions, PickerResult } from "./components/form/widgets/custom-picker";
+export type { FormButtonContext, FormButtonField, FormButtonOptions } from "./components/form/widgets/custom-button";

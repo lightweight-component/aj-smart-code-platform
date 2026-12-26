@@ -26,6 +26,7 @@ import { runtimeConfig } from "../../config/runtime";
 import { getRealUrl, formatDate } from "../common/utils";
 import FromRenderer from "./renderer/form-factory-renderer.vue";
 import { displayKey, openPickerKey, type CustomPickerContext } from "./widgets/custom-picker";
+import { formButtonKey, type FormButtonContext } from "./widgets/custom-button";
 
 defineOptions({ name: "FormLoader" });
 
@@ -37,6 +38,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits<{
+  "button-click": [context: FormButtonContext]; // 将自定义按钮操作交给业务页面
   created: [newlyId: number | string, entity: Record<string, unknown> & { id: number | string }]; // 创建成功后返回 ID 和提交时的实体快照
 }>();
 
@@ -49,6 +51,19 @@ const entityId: Ref<number | string> = ref(0); // 当前记录 ID，调试输入
 const cfg: Ref<Partial<FormFactory_Config> & { infoApi?: string }> = ref({ fields: [] }); // 当前表单定义
 const status: Ref<0 | 1 | 2> = ref(1); // 0=查看，1=新增，2=修改
 const picker: ShallowRef<CustomPickerContext | null> = shallowRef(null); // 当前弹窗对应的选择器
+
+provide(formButtonKey, click => {
+  const form = renderer.value;
+  if (!form)
+    return;
+  emit("button-click", {
+    ...click,
+    formId: formId.value,
+    entityId: entityId.value,
+    status: status.value,
+    validate: () => form.validate(),
+  });
+});
 
 provide(openPickerKey, request => {
   const context: CustomPickerContext = {

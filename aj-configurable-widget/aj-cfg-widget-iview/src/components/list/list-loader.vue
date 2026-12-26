@@ -50,7 +50,7 @@
         </span>
 
         <Modal v-if="modalInfo" v-model="isShowForm" :title="widgetName_" width="800" footer-hide>
-            <FormLoader ref="modalForm">
+            <FormLoader ref="modalForm" @button-click="emit('button-click', $event)">
                 <template v-if="$slots.customPicker" #customPicker="context">
                     <slot name="customPicker" v-bind="context" />
                 </template>
@@ -59,7 +59,7 @@
 
         <span v-if="!modalInfo && isShowForm">
             <a href="#" @click.prevent="isShowForm = false">返回列表</a>
-            <FormLoader ref="inlineForm" style="width:1200px;margin: 0 auto;">
+            <FormLoader ref="inlineForm" style="width:1200px;margin: 0 auto;" @button-click="emit('button-click', $event)">
                 <template v-if="$slots.customPicker" #customPicker="context">
                     <slot name="customPicker" v-bind="context" />
                 </template>
@@ -405,7 +405,13 @@ import type { ListFactory_ListConfig_New } from "../../types/list-widget";
 import { getRealUrl } from "../common/utils";
 import FormLoader from "../form/form-loader.vue";
 
+import type { FormButtonContext } from "../form/widgets/custom-button";
+
 defineOptions({ name: "ListLoader" });
+
+const emit = defineEmits<{
+    "button-click": [context: FormButtonContext]; // 转发内置表单的自定义按钮点击事件
+}>();
 
 const props = defineProps({
     createRoute: String, // 新建时直接跳转的路由

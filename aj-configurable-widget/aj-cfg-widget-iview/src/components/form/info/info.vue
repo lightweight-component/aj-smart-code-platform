@@ -86,6 +86,7 @@
             <Option :value="2">下拉列表 Select</Option>
             <Option :value="25">下拉树选择 TreeSelect</Option>
             <Option :value="26">自定义选择器 CustomPicker</Option>
+            <Option :value="27">自定义按钮 CustomButton</Option>
             <Option :value="3">单选框 Radio</Option>
             <Option :value="4">多选框 Checkbox</Option>
             <Option :value="7">开关 Switch</Option>
